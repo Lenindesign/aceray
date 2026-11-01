@@ -20,6 +20,7 @@ const NAV_LINKS = [
   { label: 'Inspiration', to: '/installations' },
   { label: 'Blog', to: '/blog' },
   { label: 'About', to: '/about' },
+  { label: 'Contact', to: '/contact' },
 ]
 
 const PRODUCT_CATEGORY_LINKS = [

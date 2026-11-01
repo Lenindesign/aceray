@@ -1,9 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { CheckCircle2, ArrowRight } from 'lucide-react'
+import { CheckCircle2, ArrowRight, X } from 'lucide-react'
 import { removeSeoJsonLd, setSeoMetadata, createBreadcrumbJsonLd, ACERAY_ORGANIZATION_SCHEMA } from '@/lib/seo'
 import { sanityFetch } from '@/sanityClient'
 import { getEnrichedProductTitle, formatProductTitleWithCategory } from '@/lib/productFamilies'
+
+const PAYMENT_URL = 'https://aceray-llc.mypaymentnow.com/pay/2027'
 
 export default function ContactPage() {
   const [searchParams] = useSearchParams()
@@ -79,6 +81,15 @@ export default function ContactPage() {
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState(defaultMessage)
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const [isPaymentOpen, setIsPaymentOpen] = useState(false)
+  const paymentDialogRef = useRef(null)
+
+  useEffect(() => {
+    const dialog = paymentDialogRef.current
+    if (!dialog) return
+    if (isPaymentOpen && !dialog.open) dialog.showModal()
+    if (!isPaymentOpen && dialog.open) dialog.close()
+  }, [isPaymentOpen])
 
   // If URL params or enriched product change, update defaults
   useEffect(() => {
@@ -265,6 +276,19 @@ export default function ContactPage() {
               </p>
             </div>
             <div className="contact-info-block">
+              <h2 className="contact-section-title">Payment</h2>
+              <p>Aceray accepts the following forms of payment:</p>
+              <ul className="contact-payment-list">
+                <li>Check</li>
+                <li>ACH</li>
+                <li>Wire Transfer</li>
+                <li>Credit Card (including a 3-percent fee)</li>
+              </ul>
+              <button type="button" className="btn-primary" onClick={() => setIsPaymentOpen(true)}>
+                Pay Now
+              </button>
+            </div>
+            <div className="contact-info-block">
               <h2 className="contact-section-title">Contact</h2>
               <dl className="contact-details">
                 <div>
@@ -284,6 +308,33 @@ export default function ContactPage() {
           </div>
         </div>
       </section>
+
+      <dialog
+        ref={paymentDialogRef}
+        className="payment-modal"
+        aria-labelledby="payment-modal-title"
+        onClose={() => setIsPaymentOpen(false)}
+        onClick={(e) => {
+          if (e.target === paymentDialogRef.current) setIsPaymentOpen(false)
+        }}
+      >
+        <div className="payment-modal-header">
+          <h2 id="payment-modal-title" className="contact-section-title">Make a Payment</h2>
+          <button type="button" className="payment-modal-close" onClick={() => setIsPaymentOpen(false)} aria-label="Close payment window">
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+        {isPaymentOpen && (
+          <iframe
+            src={PAYMENT_URL}
+            title="Aceray secure payment"
+            className="payment-modal-frame"
+          />
+        )}
+        <a href={PAYMENT_URL} target="_blank" rel="noopener noreferrer" className="payment-modal-fallback">
+          Trouble loading? Open the payment page in a new tab
+        </a>
+      </dialog>
     </div>
   )
 }

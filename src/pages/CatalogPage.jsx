@@ -4,6 +4,7 @@ import { LayoutGrid, List } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { sanityFetch } from '@/sanityClient'
 import ProductCard from '@/components/ProductCard'
+import DragScrollNav from '@/components/DragScrollNav'
 import { CATEGORIES, getCategorySlug } from '@/constants'
 import { FAVORITES_CHANGED_EVENT, getFavoriteSlugs } from '@/lib/favorites'
 import { removeSeoJsonLd, setSeoMetadata, createBreadcrumbJsonLd, ACERAY_ORGANIZATION_SCHEMA } from '@/lib/seo'
@@ -353,7 +354,7 @@ export default function CatalogPage() {
       {/* Horizontal Category Subnavigation Bar */}
       <div className="catalog-subnav-sticky">
         <div className="catalog-subnav-container">
-          <nav className="catalog-subnav-bar" aria-label="Product categories">
+          <DragScrollNav className="catalog-subnav-bar" ariaLabel="Product categories">
             <button
               type="button"
               onClick={() => setFilter('cat', '')}
@@ -391,7 +392,7 @@ export default function CatalogPage() {
                 <span className="catalog-subnav-count">{categoryCounts.favorites}</span>
               ) : null}
             </button>
-          </nav>
+          </DragScrollNav>
         </div>
       </div>
 

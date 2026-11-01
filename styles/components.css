@@ -5720,3 +5720,153 @@
     transform: none !important;
   }
 }
+
+
+/* Contact page: payment block + modal */
+.contact-payment-list {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+  line-height: 1.7;
+  margin: var(--space-2) 0 var(--space-3);
+  padding-left: var(--space-3);
+  list-style: disc;
+}
+
+.payment-modal {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.2);
+  height: min(90vh, 50rem);
+  margin: auto;
+  max-width: 40rem;
+  padding: var(--space-3);
+  width: calc(100% - 2rem);
+}
+
+.payment-modal[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.payment-modal::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.payment-modal-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.payment-modal-header .contact-section-title {
+  margin: 0;
+}
+
+.payment-modal-close {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-main);
+  cursor: pointer;
+  display: inline-flex;
+  height: 2.5rem;
+  justify-content: center;
+  width: 2.5rem;
+}
+
+.payment-modal-frame {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.payment-modal-fallback {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+
+/* Drag / swipe scroll nav affordances */
+.drag-scroll-nav {
+  position: relative;
+}
+
+.drag-scroll-track {
+  cursor: grab;
+  scroll-behavior: auto;
+}
+
+.drag-scroll-track.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.drag-scroll-track.is-dragging .catalog-subnav-btn {
+  cursor: grabbing;
+  pointer-events: none;
+}
+
+.drag-scroll-arrow {
+  align-items: center;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--color-text-main);
+  cursor: pointer;
+  display: inline-flex;
+  height: 2rem;
+  justify-content: center;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  width: 2rem;
+  z-index: 2;
+}
+
+.drag-scroll-arrow:hover {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-white);
+}
+
+.drag-scroll-arrow-left {
+  left: 0;
+}
+
+.drag-scroll-arrow-right {
+  right: 0;
+}
+
+/* Edge fades hint that more content is hidden */
+.drag-scroll-nav::before,
+.drag-scroll-nav::after {
+  bottom: 0;
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 4rem;
+  z-index: 1;
+}
+
+.drag-scroll-nav::before {
+  background: linear-gradient(to right, var(--color-white), transparent);
+  left: 0;
+}
+
+.drag-scroll-nav::after {
+  background: linear-gradient(to left, var(--color-white), transparent);
+  right: 0;
+}
+
+.drag-scroll-nav:not(:has(.drag-scroll-arrow-left))::before,
+.drag-scroll-nav:not(:has(.drag-scroll-arrow-right))::after {
+  display: none;
+}
