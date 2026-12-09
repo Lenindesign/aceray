@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { PRIMARY_CATEGORIES } from '@/constants'
 import logoWhiteSvg from '@/assets/logo-white.svg'
 
 export default function Footer() {
@@ -51,10 +52,9 @@ export default function Footer() {
           <div className="footer-column">
             <h4>Products</h4>
             <ul>
-              <li><Link to="/catalog?cat=side-chairs">Side Chairs</Link></li>
-              <li><Link to="/catalog?cat=armchairs">Armchairs</Link></li>
-              <li><Link to="/catalog?cat=lounge">Lounge Seating</Link></li>
-              <li><Link to="/catalog?cat=barstools">Barstools &amp; Counter Stools</Link></li>
+              {PRIMARY_CATEGORIES.map(({ label, slug }) => (
+                <li key={slug}><Link to={`/catalog?cat=${slug}`}>{label}</Link></li>
+              ))}
             </ul>
           </div>
 

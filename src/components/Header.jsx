@@ -8,7 +8,7 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from '@/components/ui/navigation-menu'
-import { CATEGORIES, getCategorySlug } from '@/constants'
+import { PRIMARY_CATEGORIES } from '@/constants'
 import { FAMILY_HERO_IMAGES } from '@/lib/productFamilies'
 
 import logoSvg from '@/assets/logo.svg'
@@ -23,9 +23,10 @@ const NAV_LINKS = [
   { label: 'Contact', to: '/contact' },
 ]
 
-const PRODUCT_CATEGORY_LINKS = [
-  ...CATEGORIES.map((label) => ({ label, to: `/catalog?cat=${getCategorySlug(label)}` })),
-]
+const PRODUCT_CATEGORY_LINKS = PRIMARY_CATEGORIES.map(({ label, slug }) => ({
+  label,
+  to: `/catalog?cat=${slug}`,
+}))
 
 const FAMILY_LINKS = Object.keys(FAMILY_HERO_IMAGES).map((familySlug) => ({
   label: familySlug.charAt(0).toUpperCase() + familySlug.slice(1),

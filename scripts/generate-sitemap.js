@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import https from 'https'
 import {fileURLToPath} from 'url'
+import {PRIMARY_CATEGORIES} from '../src/constants.js'
 import {
   FAMILY_HERO_IMAGES,
   PRODUCT_TYPES,
@@ -150,9 +151,12 @@ async function generateSitemap() {
     entry('/blog', today, '0.5', 'monthly'),
   ]
 
-  const categoryRoutes = PRODUCT_TYPES.map((category) => (
-    entry(`/catalog?cat=${getProductTypeSlug(category)}`, today, '0.7', 'weekly')
-  ))
+  const categoryRoutes = [
+    ...PRIMARY_CATEGORIES.map(({slug}) => entry(`/catalog?cat=${slug}`, today, '0.8', 'weekly')),
+    ...PRODUCT_TYPES.map((category) => (
+      entry(`/catalog?cat=${getProductTypeSlug(category)}`, today, '0.7', 'weekly')
+    )),
+  ]
 
   const productEntries = await safeFetchEntries(
     'product slugs',

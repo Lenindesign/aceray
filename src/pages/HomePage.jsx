@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { fetchSanityResult } from '@/lib/sanityHttp'
 import { optimizeSanityUrl } from '@/lib/sanityImageUrl'
 import { removeSeoJsonLd, setSeoMetadata, ACERAY_ORGANIZATION_SCHEMA, ACERAY_WEBSITE_SCHEMA } from '@/lib/seo'
+import { PRIMARY_CATEGORIES } from '@/constants'
 import ProductCard from '@/components/ProductCard'
 import CommercialSeatingGuide from '@/components/CommercialSeatingGuide'
 import PromotionalPublications from '@/components/PromotionalPublications'
@@ -12,38 +13,12 @@ const FEATURED_QUERY = `*[_type == "product" && isFeatured == true && (defined(i
   _id, title, slug, designer, categories, imageUrl, mainImage{asset->{_id, url}}
 }`
 
-const FEATURED_CATEGORIES = [
-  {
-    title: 'Guest Seating',
-    subtitle: 'Explore Guest Seating',
-    cat: 'guest-seating',
-    image: 'https://cdn.sanity.io/images/xm9au2qy/production/054fbffa1a0463309c052104e5822df887e02e5a-1143x1040.jpg',
-  },
-  {
-    title: 'Lounge Seating',
-    subtitle: 'Explore Lounge Seating',
-    cat: 'lounge',
-    image: 'https://cdn.sanity.io/images/xm9au2qy/production/f87e213f402f817ad77772ad8f8cbd834825b3d3-1440x1568.jpg',
-  },
-  {
-    title: 'Tables & Table Tops',
-    subtitle: 'Explore Tables & Tops',
-    cat: 'tables-bases',
-    image: 'https://cdn.sanity.io/images/xm9au2qy/production/214d8d81f5e305483594f8855a87ded3e69bdd4b-1200x1200.jpg?rect=220,210,750,937',
-  },
-  {
-    title: 'Occasional Seating',
-    subtitle: 'Explore Occasional Seating',
-    cat: 'occasional-seating',
-    image: 'https://cdn.sanity.io/images/xm9au2qy/production/04a5026350bda8f393832cad2c803236cd4743d0-1032x1141.webp',
-  },
-  {
-    title: 'Outdoor Living',
-    subtitle: 'Explore Outdoor Living',
-    cat: 'outdoors',
-    image: 'https://cdn.sanity.io/images/xm9au2qy/production/d33dc5f444f69b04e476f7e4b738a1e2cd853108-1152x1152.jpg',
-  },
-]
+const FEATURED_CATEGORIES = PRIMARY_CATEGORIES.map(({ label, subtitle, slug, image }) => ({
+  title: label,
+  subtitle,
+  cat: slug,
+  image,
+}))
 
 const NEW_ARRIVALS_SLIDES = [
   { title: "ARTE", designer: "Balutto Associates", src: "/assets/migrated/0006s_0000_Arte-UU-horizontal-C.webp", thumbSrc: "/assets/migrated/thumbs/0006s_0000_Arte-UU-horizontal-C.webp", familySlug: "arte", productSlug: "arte-1u" },

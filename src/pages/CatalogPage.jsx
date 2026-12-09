@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { sanityFetch } from '@/sanityClient'
 import ProductCard from '@/components/ProductCard'
 import DragScrollNav from '@/components/DragScrollNav'
-import { CATEGORIES, getCategorySlug } from '@/constants'
+import { CATEGORIES, PRIMARY_CATEGORIES, findPrimaryCategory, getCategorySlug } from '@/constants'
 import { FAVORITES_CHANGED_EVENT, getFavoriteSlugs } from '@/lib/favorites'
 import { removeSeoJsonLd, setSeoMetadata, createBreadcrumbJsonLd, ACERAY_ORGANIZATION_SCHEMA } from '@/lib/seo'
 const PAGE_SIZE = 24
@@ -34,37 +34,46 @@ function orderProductsBySlug(products = [], slugs = []) {
 function getCategoryFilter(value) {
   if (!value) return { expression: '', params: {} }
 
-  if (value === 'guest-seating') {
+  const normalized = value.toLowerCase()
+
+  if (normalized === 'guest-seating') {
     return {
-      expression: `("Side Chairs" in categories || "Armchairs" in categories || "Side Chairs RTS" in categories || count((categories[])[lower(@) match "*side chair*"]) > 0 || count((categories[])[lower(@) match "*armchair*"]) > 0)`,
+      expression: `("Side Chairs" in categories || "Armchairs" in categories || "Side Chairs RTS" in categories || "Barstools" in categories || "Barstools RTS" in categories || "Counter Stools" in categories || "Counter Stools RTS" in categories || count((categories[])[lower(@) match "*side chair*" || lower(@) match "*armchair*" || lower(@) match "*barstool*" || lower(@) match "*counter stool*"]) > 0)`,
       params: {},
     }
   }
 
-  if (value === 'occasional-seating' || value === 'occasional' || value === 'low-stools-ottomans') {
+  if (normalized === 'occasional-seating' || normalized === 'occasional' || normalized === 'low-stools-ottomans') {
     return {
       expression: `("Low Stools / Ottomans" in categories || "Low Stools" in categories || "Ottomans" in categories || "Benches" in categories || "Bench" in categories || count((categories[])[lower(@) match "*ottoman*"]) > 0 || count((categories[])[lower(@) match "*low stool*"]) > 0 || count((categories[])[lower(@) match "bench*"]) > 0)`,
       params: {},
     }
   }
 
-  if (value === 'lounge') {
+  if (normalized === 'lounge' || normalized === 'lounge-seating') {
     return { expression: `("Lounge Seating" in categories || "Lounge Seating RTS" in categories)`, params: {} }
   }
 
-  if (value === 'outdoor' || value === 'outdoors') {
+  if (normalized === 'outdoor' || normalized === 'outdoors' || normalized === 'outdoor-living') {
     return { expression: `("Outdoors" in categories || "Outdoor Powder Coat Steel" in categories || "Outdoor Powder Coat Steel 2" in categories || count((categories[])[lower(@) match "outdoor*"]) > 0)`, params: {} }
   }
 
-  if (value === 'ready-to-ship') {
+  if (normalized === 'c2m' || normalized === 'cool-2-mix' || normalized === 'c2m-cool-2-mix' || normalized === 'cool2mix') {
+    return {
+      expression: `("C2M" in categories || "Cool2Mix" in categories || "C2M" in tags || "Cool2Mix" in tags || count((categories[])[lower(@) match "c2m*" || lower(@) match "*cool*mix*"]) > 0 || count((tags[])[lower(@) match "c2m*" || lower(@) match "*cool*mix*"]) > 0)`,
+      params: {},
+    }
+  }
+
+  if (normalized === 'ready-to-ship') {
     return { expression: `("Ready to Ship" in categories || "Ready to Ship" in tags || "Lounge Seating RTS" in categories)`, params: {} }
   }
 
-  if (value === 'benches') {
+  if (normalized === 'benches') {
     return { expression: `("Benches" in categories || "Bench" in categories || count((categories[])[lower(@) match "bench*"]) > 0)`, params: {} }
   }
 
-  if (value === 'tables-bases' || value === 'tables' || value === 'table-tops') {
+  if (normalized === 'tables-bases' || normalized === 'tables' || normalized === 'table-tops' || normalized === 'tables-table-tops') {
     return { expression: `("Tables" in categories || "Tables & Bases" in categories || "Table Bases" in categories || "Table Tops" in categories || "Bar Height Table Base" in categories || count((categories[])[lower(@) match "*table*"]) > 0 || count((categories[])[lower(@) match "*base*"]) > 0)`, params: {} }
   }
 
@@ -223,14 +232,17 @@ export default function CatalogPage() {
     } else if (cat) {
       const lowerCat = cat.toLowerCase()
       if (lowerCat === 'guest-seating') {
-        title = 'Commercial Guest Seating | Dining Chairs & Armchairs | Aceray'
-        description = 'Browse Aceray commercial hospitality guest seating, luxury dining side chairs, and armchairs for restaurants, clubs, and hotels.'
+        title = 'Commercial Guest Seating | Dining Chairs, Armchairs & Stools | Aceray'
+        description = 'Browse Aceray commercial hospitality guest seating, including dining side chairs, armchairs, barstools, and counter stools for restaurants, clubs, and hotels.'
       } else if (lowerCat === 'occasional-seating' || lowerCat === 'occasional') {
         title = 'Occasional Seating & Low Stools | Ottomans & Benches | Aceray'
         description = 'Explore Aceray commercial occasional seating, modern ottomans, poufs, and low stools for hospitality lobbies and lounge spaces.'
-      } else if (lowerCat === 'lounge') {
+      } else if (lowerCat === 'lounge' || lowerCat === 'lounge-seating') {
         title = 'Hospitality Lounge Chairs & Executive Seating | Aceray'
         description = 'Explore commercial hospitality lounge chairs, club seating, and executive swivel armchairs for hotels and corporate spaces.'
+      } else if (lowerCat === 'c2m' || lowerCat === 'cool-2-mix' || lowerCat === 'c2m-cool-2-mix' || lowerCat === 'cool2mix') {
+        title = 'C2M – Cool 2 Mix Customizable Commercial Seating | Aceray'
+        description = 'Explore Aceray Cool 2 Mix (C2M) customizable molded plywood chairs and stools with interchangeable frames, veneers, laminates, and upholstery.'
       } else if (lowerCat === 'side-chairs') {
         title = 'Hospitality Stacking Chairs & Commercial Dining Seating | Aceray'
         description = 'Browse solid wood and metal commercial side chairs, high-turn hospitality dining seating, and stackable restaurant chairs.'
@@ -241,10 +253,10 @@ export default function CatalogPage() {
         title = 'Commercial Barstools & Counter Height Stools | Aceray'
         description = 'High-durability 30" commercial barstools and 24" counter stools with footrest kickplates for hospitality bars.'
       } else if (lowerCat.includes('table') || lowerCat.includes('base')) {
-        title = 'Contract Table Bases & ADA-Compliant Bases | Aceray'
-        description = 'Heavy cast iron and steel commercial table base systems, ADA-compliant table bases, and weather-resistant tops.'
-      } else if (lowerCat === 'outdoors') {
-        title = 'Outdoor Hospitality Seating & All-Weather Tables | Aceray'
+        title = 'Tables & Table Tops | Contract Table Bases | Aceray'
+        description = 'Heavy cast iron and steel commercial table base systems, ADA-compliant table bases, and weather-resistant table tops.'
+      } else if (lowerCat === 'outdoors' || lowerCat === 'outdoor' || lowerCat === 'outdoor-living') {
+        title = 'Outdoor Living | Hospitality Seating & All-Weather Tables | Aceray'
         description = 'Rust-proof aluminum outdoor dining chairs, UV-protected synthetic weaves, and weather-resistant patio furniture.'
       } else {
         title = `${toTitleCase(cat.replace(/-/g, ' '))} | Aceray Commercial Furniture`
@@ -270,7 +282,7 @@ export default function CatalogPage() {
           createBreadcrumbJsonLd([
             { name: 'Home', path: '/' },
             { name: 'Catalog', path: '/catalog' },
-            ...(cat ? [{ name: toTitleCase(cat.replace(/-/g, ' ')), path: catalogPath }] : []),
+            ...(cat ? [{ name: findPrimaryCategory(cat)?.label || toTitleCase(cat.replace(/-/g, ' ')), path: catalogPath }] : []),
           ]),
           ACERAY_ORGANIZATION_SCHEMA,
         ],
@@ -283,8 +295,7 @@ export default function CatalogPage() {
   useEffect(() => {
     let cancelled = false
     const allProductsQuery = `count(*[_type == "product" && ${HAS_PRODUCT_IMAGE}])`
-    const categoryCountRequests = CATEGORIES.map((category) => {
-      const slug = getCategorySlug(category)
+    const categoryCountRequests = PRIMARY_CATEGORIES.map(({ slug }) => {
       const categoryFilter = getCategoryFilter(slug)
       const countQuery = `count(*[_type == "product" && ${HAS_PRODUCT_IMAGE} && ${categoryFilter.expression}])`
 
@@ -365,19 +376,18 @@ export default function CatalogPage() {
                 <span className="catalog-subnav-count">{categoryCounts.all}</span>
               ) : null}
             </button>
-            {CATEGORIES.map((c) => {
-              const slug = getCategorySlug(c)
-              const active = cat === slug || (slug.startsWith('outdoor') && (cat === 'outdoor' || cat === 'outdoors'))
+            {PRIMARY_CATEGORIES.map((category) => {
+              const active = Boolean(cat) && (cat.toLowerCase() === category.slug || category.aliases.includes(cat.toLowerCase()))
               return (
                 <button
                   type="button"
-                  key={c}
-                  onClick={() => setFilter('cat', slug)}
+                  key={category.slug}
+                  onClick={() => setFilter('cat', category.slug)}
                   className={`catalog-subnav-btn ${active ? 'active' : ''}`}
                 >
-                  <span>{c}</span>
-                  {categoryCounts[slug] ? (
-                    <span className="catalog-subnav-count">{categoryCounts[slug]}</span>
+                  <span>{category.label}</span>
+                  {categoryCounts[category.slug] ? (
+                    <span className="catalog-subnav-count">{categoryCounts[category.slug]}</span>
                   ) : null}
                 </button>
               )
@@ -402,7 +412,15 @@ export default function CatalogPage() {
           {/* Header */}
           <div className="catalog-heading">
             <h1 className="catalog-title">
-              {isNew ? "What's New" : designer ? `Designed by ${designer}` : cat ? cat.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : tag ? tag.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'All Products'}
+              {isNew
+                ? "What's New"
+                : designer
+                  ? `Designed by ${designer}`
+                  : cat
+                    ? (findPrimaryCategory(cat)?.label || cat.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()))
+                    : tag
+                      ? tag.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                      : 'All Products'}
             </h1>
 
             <div className="catalog-view-toggle" role="group" aria-label="Catalog view layout toggle">
