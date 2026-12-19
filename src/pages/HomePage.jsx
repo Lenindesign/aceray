@@ -13,14 +13,33 @@ const FEATURED_QUERY = `*[_type == "product" && isFeatured == true && (defined(i
   _id, title, slug, designer, categories, imageUrl, mainImage{asset->{_id, url}}
 }`
 
-const FEATURED_CATEGORIES = PRIMARY_CATEGORIES.map(({ label, subtitle, slug, image }) => ({
+const SITE_SETTINGS_QUERY = `*[_type == "siteSettings" && _id == "siteSettings"][0]{
+  heroSlides[]{
+    title,
+    designer,
+    familySlug,
+    productSlug,
+    imageUrl,
+    thumbUrl,
+    "uploadedUrl": image.asset->url
+  },
+  categoryCards[]{
+    subtitle,
+    imageUrl,
+    "uploadedUrl": image.asset->url,
+    "categoryTitle": category->title,
+    "categorySlug": category->slug.current
+  }
+}`
+
+const DEFAULT_FEATURED_CATEGORIES = PRIMARY_CATEGORIES.map(({ label, subtitle, slug, image }) => ({
   title: label,
   subtitle,
   cat: slug,
   image,
 }))
 
-const NEW_ARRIVALS_SLIDES = [
+const DEFAULT_HERO_SLIDES = [
   { title: "ARTE", designer: "Balutto Associates", src: "/assets/migrated/0006s_0000_Arte-UU-horizontal-C.webp", thumbSrc: "/assets/migrated/thumbs/0006s_0000_Arte-UU-horizontal-C.webp", familySlug: "arte", productSlug: "arte-1u" },
   { title: "ALBA", designer: "E. & P. Ciani Design", src: "/assets/migrated/Alba-4.webp", thumbSrc: "/assets/migrated/thumbs/Alba-4.webp", familySlug: "alba", productSlug: "alba-1w" },
   { title: "CIAO", designer: "Massimo Iosa Ghini", src: "/assets/migrated/0002s_0000_Ciao-UU-horizontal-C.webp", thumbSrc: "/assets/migrated/thumbs/0002s_0000_Ciao-UU-horizontal-C.webp", familySlug: "ciao", productSlug: "ciao-1u" },
@@ -32,6 +51,8 @@ const NEW_ARRIVALS_SLIDES = [
 ]
 
 export default function HomePage() {
+  const [heroSlides, setHeroSlides] = useState(DEFAULT_HERO_SLIDES)
+  const [featuredCategories, setFeaturedCategories] = useState(DEFAULT_FEATURED_CATEGORIES)
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [heroIndex, setHeroIndex] = useState(0)
@@ -54,19 +75,19 @@ export default function HomePage() {
 
   // Select slide helper
   const selectSlide = useCallback((nextIndex) => {
-    const total = NEW_ARRIVALS_SLIDES.length
+    const total = heroSlides.length || 1
     const normalized = (nextIndex + total) % total
     setHeroIndex(normalized)
-  }, [])
+  }, [heroSlides.length])
 
   // Autoplay loop control with pause/resume support
   const startAutoplay = useCallback(() => {
-    if (prefersReducedMotion) return
+    if (prefersReducedMotion || heroSlides.length <= 1) return
     clearInterval(autoplayTimerRef.current)
     autoplayTimerRef.current = setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % NEW_ARRIVALS_SLIDES.length)
+      setHeroIndex((prev) => (prev + 1) % heroSlides.length)
     }, 5000)
-  }, [prefersReducedMotion])
+  }, [prefersReducedMotion, heroSlides.length])
 
   const stopAutoplay = useCallback(() => {
     if (autoplayTimerRef.current) {
@@ -119,6 +140,55 @@ export default function HomePage() {
       window.removeEventListener('scroll', onScroll)
       if (animFrameId) cancelAnimationFrame(animFrameId)
     }
+  }, [])
+
+  useEffect(() => {
+    fetchSanityResult(SITE_SETTINGS_QUERY)
+      .then((settings) => {
+        if (!settings) return
+
+        if (Array.isArray(settings.heroSlides) && settings.heroSlides.length > 0) {
+          const mappedSlides = settings.heroSlides
+            .map((slide) => {
+              const src = slide.uploadedUrl ? optimizeSanityUrl(slide.uploadedUrl, { width: 1920, quality: 82 }) : slide.imageUrl
+              const thumbSrc = slide.uploadedUrl
+                ? optimizeSanityUrl(slide.uploadedUrl, { width: 120, height: 120, quality: 80 })
+                : (slide.thumbUrl || src)
+              return {
+                title: slide.title,
+                designer: slide.designer || '',
+                src,
+                thumbSrc,
+                familySlug: slide.familySlug,
+                productSlug: slide.productSlug,
+              }
+            })
+            .filter((slide) => slide.title && slide.src && slide.familySlug)
+
+          if (mappedSlides.length > 0) {
+            setHeroSlides(mappedSlides)
+            setHeroIndex((prev) => (prev >= mappedSlides.length ? 0 : prev))
+          }
+        }
+
+        if (Array.isArray(settings.categoryCards) && settings.categoryCards.length > 0) {
+          const mappedCategories = settings.categoryCards
+            .map((card) => ({
+              title: card.categoryTitle,
+              subtitle: card.subtitle || (card.categoryTitle ? `Explore ${card.categoryTitle}` : ''),
+              cat: card.categorySlug,
+              image: card.uploadedUrl || card.imageUrl,
+            }))
+            .filter((card) => card.title && card.cat && card.image)
+
+          if (mappedCategories.length > 0) {
+            setFeaturedCategories(mappedCategories)
+          }
+        }
+      })
+      .catch(() => {
+        // Keep bundled defaults if siteSettings fails to load
+      })
   }, [])
 
   useEffect(() => {
@@ -356,9 +426,9 @@ export default function HomePage() {
     navigate(`/collections/${currentSlide.familySlug}`)
   }
 
-  const currentSlide = NEW_ARRIVALS_SLIDES[heroIndex]
-  const prevHeroIndex = (heroIndex - 1 + NEW_ARRIVALS_SLIDES.length) % NEW_ARRIVALS_SLIDES.length
-  const nextHeroIndex = (heroIndex + 1) % NEW_ARRIVALS_SLIDES.length
+  const currentSlide = heroSlides[heroIndex] || heroSlides[0]
+  const prevHeroIndex = (heroIndex - 1 + heroSlides.length) % heroSlides.length
+  const nextHeroIndex = (heroIndex + 1) % heroSlides.length
 
   return (
     <div className="home-page">
@@ -389,9 +459,9 @@ export default function HomePage() {
               transform: `translate3d(calc(-${heroIndex * 100}% + ${dragDeltaX}px), 0, 0)`,
             }}
           >
-            {NEW_ARRIVALS_SLIDES.map((slide, idx) => {
+            {heroSlides.map((slide, idx) => {
               const isActive = idx === heroIndex
-              const isAdjacent = Math.abs(idx - heroIndex) <= 1 || (heroIndex === 0 && idx === NEW_ARRIVALS_SLIDES.length - 1) || (heroIndex === NEW_ARRIVALS_SLIDES.length - 1 && idx === 0)
+              const isAdjacent = Math.abs(idx - heroIndex) <= 1 || (heroIndex === 0 && idx === heroSlides.length - 1) || (heroIndex === heroSlides.length - 1 && idx === 0)
 
               return (
                 <div
@@ -434,7 +504,7 @@ export default function HomePage() {
           {/* Circular Product Thumbnail Markers */}
           <div className="hero-bottom-wrap">
             <div className="hero-slide-indicators hero-thumb-markers">
-              {NEW_ARRIVALS_SLIDES.map((slide, idx) => (
+              {heroSlides.map((slide, idx) => (
                 <button
                   key={slide.title}
                   type="button"
@@ -472,7 +542,7 @@ export default function HomePage() {
         <p className="section-subtitle">Curated collections created for enduring performance and visual elegance.</p>
 
         <div className="category-card-grid">
-          {FEATURED_CATEGORIES.map(({ title, subtitle, cat, image }) => (
+          {featuredCategories.map(({ title, subtitle, cat, image }) => (
             <div key={cat} className="category-card">
               <Link to={`/catalog?cat=${cat}`}>
                 <img

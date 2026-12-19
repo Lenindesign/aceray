@@ -47,7 +47,7 @@ export const ACERAY_ORGANIZATION_SCHEMA = {
   url: 'https://aceray.com',
   logo: {
     '@type': 'ImageObject',
-    url: 'https://aceray.com/assets/logo.svg',
+    url: 'https://aceray.com/assets/images/logo.svg',
   },
   description:
     'Manufacturer of high-performance commercial seating, contract dining chairs, barstools, lounge furniture, and custom table bases for hospitality, corporate, and commercial interiors.',
@@ -120,9 +120,15 @@ export function setSeoMetadata({
   const url = absoluteUrl(path)
   const imageUrl = absoluteUrl(image)
 
+  const isProductionHost =
+    typeof window === 'undefined' ||
+    window.location.hostname === 'aceray.com' ||
+    window.location.hostname === 'www.aceray.com'
+  const effectiveRobots = isProductionHost ? robots : 'noindex, nofollow'
+
   document.title = title
   upsertMeta('meta[name="description"]', { name: 'description', content: description })
-  upsertMeta('meta[name="robots"]', { name: 'robots', content: robots })
+  upsertMeta('meta[name="robots"]', { name: 'robots', content: effectiveRobots })
   upsertLink('canonical', url)
 
   upsertMeta('meta[property="og:type"]', { property: 'og:type', content: type })

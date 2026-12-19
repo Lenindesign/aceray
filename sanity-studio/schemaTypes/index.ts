@@ -5,5 +5,15 @@ import {familyType} from './familyType'
 import {productCategoryType} from './productCategoryType'
 import {authorType} from './authorType'
 import {postType} from './postType'
+import {siteSettingsType} from './siteSettingsType'
 
-export const schemaTypes = [productType, designerType, familyType, productCategoryType, authorType, postType, imageAssetType]
+export const schemaTypes = [
+  siteSettingsType,
+  productType,
+  designerType,
+  familyType,
+  productCategoryType,
+  authorType,
+  postType,
+  imageAssetType,
+]

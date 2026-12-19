@@ -1,11 +1,36 @@
-# Legacy WordPress Permalinks 301 Permanent Redirect Mapping (Forced 301 With Splat)
-/portfolio/*        /product/:splat            301!
-/item/*             /product/:splat            301!
-/products/*         /product/:splat            301!
-/product-category/* /catalog?cat=:splat        301!
-/designer/*         /designers/:splat          301!
-/collection/*       /collections/:splat        301!
-/family/*           /collections/:splat        301!
+# Legacy WordPress Top-Level Page 301 Redirects (from live aceray.com/page-sitemap.xml)
+/contact-us                       /contact                     301!
+/about-us                         /about                       301!
+/a-book-lookbook                  /aceray-book                 301!
+/chairs-metal-finishes-ppl-colors /fabrics-finishes            301!
+/tables-finishes                  /fabrics-finishes            301!
+/aceray-all-purpose-seating       /catalog?cat=guest-seating   301!
+/favorites                        /catalog?tag=favorites       301!
+/site-map                         /catalog                     301!
+/request-a-sample                 /contact?intent=samples      301!
+/cool-2-mix-2                     /catalog?cat=c2m             301!
+/catalog-request                  /contact?intent=catalog      301!
+/shop                             /catalog                     301!
+/payment                          /contact                     301!
+/virtually-neocon2020             /installations               301!
+/my-account                       /catalog                     301!
+/checkout                         /catalog                     301!
+/cart                             /catalog                     301!
+
+# Legacy WordPress Permalink & Taxonomy 301 Redirects
+/product-category/family/*        /collections/:splat          301!
+/product-category/materials/*     /fabrics-finishes            301!
+/product-category/c2m/*           /catalog?cat=c2m             301!
+/product-category/c2m             /catalog?cat=c2m             301!
+/product-category/cool2mix/*      /catalog?cat=c2m             301!
+/product-category/cool2mix        /catalog?cat=c2m             301!
+/product-category/*               /catalog?cat=:splat          301!
+/portfolio/*                      /product/:splat              301!
+/item/*                           /product/:splat              301!
+/products/*                       /product/:splat              301!
+/designer/*                       /designers/:splat            301!
+/collection/*                     /collections/:splat          301!
+/family/*                         /collections/:splat          301!
 
 # SPA Single Page Application Catch-All Rule (Must remain at bottom)
-/*                  /index.html                200
+/*                                /index.html                  200

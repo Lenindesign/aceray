@@ -12,12 +12,27 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Preconnect to Asset Origins for Faster Latency -->
-    <link rel="preconnect" href="https://aceray.com" />
     <link rel="preconnect" href="https://cdn.sanity.io" />
     <link rel="dns-prefetch" href="https://cdn.sanity.io" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet" />
+
+    <!-- Production-only Google Analytics 4 (disabled on staging/preview/localhost) -->
+    <script>
+      if (window.location.hostname === 'aceray.com' || window.location.hostname === 'www.aceray.com') {
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', 'G-PMX51JRX4G');
+        gtag('config', 'G-RVKVCLETBP', { cookie_domain: 'auto' });
+        var gaScript = document.createElement('script');
+        gaScript.async = true;
+        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-PMX51JRX4G';
+        document.head.appendChild(gaScript);
+      }
+    </script>
 
     <!-- High Priority Preload for Initial Hero Slide -->
     <link rel="preload" as="image" href="/assets/migrated/0006s_0000_Arte-UU-horizontal-C.webp" fetchpriority="high" type="image/webp" />
@@ -68,6 +83,18 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Hidden static form for Netlify Forms build-time detection -->
+    <form name="contact" netlify netlify-honeypot="bot-field" hidden>
+      <input type="text" name="bot-field" />
+      <input type="text" name="inquiryType" />
+      <input type="text" name="product" />
+      <input type="text" name="productSlug" />
+      <input type="text" name="name" />
+      <input type="email" name="email" />
+      <input type="text" name="company" />
+      <input type="tel" name="phone" />
+      <textarea name="message"></textarea>
+    </form>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -80,6 +80,9 @@ export default function ContactPage() {
   const [company, setCompany] = useState('')
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState(defaultMessage)
+  const [botField, setBotField] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [isPaymentOpen, setIsPaymentOpen] = useState(false)
   const paymentDialogRef = useRef(null)
@@ -122,13 +125,57 @@ export default function ContactPage() {
     removeSeoJsonLd('product-jsonld')
   }, [])
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
-    setIsSubmitted(true)
+    setSubmitError('')
+
+    if (botField) {
+      setIsSubmitted(true)
+      return
+    }
+
+    const payload = new URLSearchParams({
+      'form-name': 'contact',
+      'bot-field': botField,
+      inquiryType,
+      product: activeProductName || '',
+      productSlug: rawSlug || '',
+      name,
+      email,
+      company,
+      phone,
+      message,
+    })
+
+    setIsSubmitting(true)
+    try {
+      if (import.meta.env.DEV) {
+        setIsSubmitted(true)
+        return
+      }
+
+      const response = await fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: payload.toString(),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Form submission failed with status ${response.status}`)
+      }
+
+      setIsSubmitted(true)
+    } catch (err) {
+      console.error('Contact form submission error:', err)
+      setSubmitError('We could not send your message right now. Please try again or email info@aceray.com directly.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   function handleReset() {
     setIsSubmitted(false)
+    setSubmitError('')
     setName('')
     setEmail('')
     setCompany('')
@@ -187,11 +234,35 @@ export default function ContactPage() {
                   </div>
                 )}
 
-                <form className="contact-form" onSubmit={handleSubmit}>
+                <form
+                  name="contact"
+                  method="POST"
+                  data-netlify="true"
+                  data-netlify-honeypot="bot-field"
+                  className="contact-form"
+                  onSubmit={handleSubmit}
+                >
+                  <input type="hidden" name="form-name" value="contact" />
+                  <input type="hidden" name="product" value={activeProductName || ''} />
+                  <input type="hidden" name="productSlug" value={rawSlug || ''} />
+                  <p className="sr-only">
+                    <label>
+                      Don&rsquo;t fill this out if you&rsquo;re human:{' '}
+                      <input
+                        name="bot-field"
+                        value={botField}
+                        onChange={(e) => setBotField(e.target.value)}
+                        tabIndex={-1}
+                        autoComplete="off"
+                      />
+                    </label>
+                  </p>
+
                   <div className="contact-field">
                     <label htmlFor="inquiry-type">Inquiry Type</label>
                     <select
                       id="inquiry-type"
+                      name="inquiryType"
                       value={inquiryType}
                       onChange={(e) => setInquiryType(e.target.value)}
                     >
@@ -206,6 +277,7 @@ export default function ContactPage() {
                     <label htmlFor="name">Name</label>
                     <input
                       id="name"
+                      name="name"
                       type="text"
                       required
                       value={name}
@@ -218,6 +290,7 @@ export default function ContactPage() {
                     <label htmlFor="email">Email</label>
                     <input
                       id="email"
+                      name="email"
                       type="email"
                       required
                       value={email}
@@ -230,6 +303,7 @@ export default function ContactPage() {
                     <label htmlFor="company">Company / Studio</label>
                     <input
                       id="company"
+                      name="company"
                       type="text"
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
@@ -241,6 +315,7 @@ export default function ContactPage() {
                     <label htmlFor="phone">Phone (Optional)</label>
                     <input
                       id="phone"
+                      name="phone"
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
@@ -252,6 +327,7 @@ export default function ContactPage() {
                     <label htmlFor="message">Message</label>
                     <textarea
                       id="message"
+                      name="message"
                       rows={5}
                       required
                       value={message}
@@ -260,8 +336,14 @@ export default function ContactPage() {
                     />
                   </div>
 
-                  <button type="submit" className="btn-primary contact-submit">
-                    Send Message
+                  {submitError && (
+                    <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2" role="alert">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <button type="submit" className="btn-primary contact-submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Sending…' : 'Send Message'}
                   </button>
                 </form>
               </>

@@ -118,7 +118,7 @@ export default function BlogPostPage() {
           name: 'Aceray',
           logo: {
             '@type': 'ImageObject',
-            url: 'https://aceray.com/wp-content/uploads/2021/04/aceray-logo.svg',
+            url: 'https://aceray.com/assets/images/logo.svg',
           },
         },
       }
