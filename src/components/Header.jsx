@@ -10,10 +10,11 @@ import {
 } from '@/components/ui/navigation-menu'
 import { PRIMARY_CATEGORIES } from '@/constants'
 import { FAMILY_HERO_IMAGES } from '@/lib/productFamilies'
+import { isExternalHref, useSiteSettings } from '@/lib/useSiteSettings'
 
 import logoSvg from '@/assets/logo.svg'
 
-const NAV_LINKS = [
+const DEFAULT_NAV_LINKS = [
   { label: "What's New", to: '/catalog?new=1' },
   { label: 'Products', to: '/catalog', dropdown: true },
   { label: 'Ready to Ship', to: '/catalog?cat=ready-to-ship' },
@@ -23,17 +24,17 @@ const NAV_LINKS = [
   { label: 'Contact', to: '/contact' },
 ]
 
-const PRODUCT_CATEGORY_LINKS = PRIMARY_CATEGORIES.map(({ label, slug }) => ({
+const DEFAULT_PRODUCT_CATEGORY_LINKS = PRIMARY_CATEGORIES.map(({ label, slug }) => ({
   label,
   to: `/catalog?cat=${slug}`,
 }))
 
-const FAMILY_LINKS = Object.keys(FAMILY_HERO_IMAGES).map((familySlug) => ({
+const DEFAULT_FAMILY_LINKS = Object.keys(FAMILY_HERO_IMAGES).map((familySlug) => ({
   label: familySlug.charAt(0).toUpperCase() + familySlug.slice(1),
   to: `/collections/${familySlug}`,
 }))
 
-const PRODUCT_RESOURCE_LINKS = [
+const DEFAULT_PRODUCT_RESOURCE_LINKS = [
   { label: 'Designers', to: '/designers' },
   { label: 'Fabrics & Finishes', to: '/fabrics-finishes' },
   { label: 'Installation Gallery', to: '/installations' },
@@ -42,7 +43,49 @@ const PRODUCT_RESOURCE_LINKS = [
 ]
 
 export default function Header() {
+  const siteSettings = useSiteSettings()
   const [menuOpen, setMenuOpen] = useState(false)
+
+  const navLinks =
+    Array.isArray(siteSettings?.headerLinks) && siteSettings.headerLinks.length > 0
+      ? siteSettings.headerLinks
+          .filter((item) => item?.enabled !== false && item?.label && item?.url)
+          .map((item) => ({
+            label: item.label,
+            to: item.url,
+            dropdown: Boolean(item.hasProductsDropdown),
+          }))
+      : DEFAULT_NAV_LINKS
+
+  const productCategoryLinks =
+    Array.isArray(siteSettings?.dropdownCategories) && siteSettings.dropdownCategories.length > 0
+      ? siteSettings.dropdownCategories
+          .filter((item) => item?.title && item?.slug)
+          .map((item) => ({
+            label: item.title,
+            to: `/catalog?cat=${item.slug}`,
+          }))
+      : DEFAULT_PRODUCT_CATEGORY_LINKS
+
+  const familyLinks =
+    Array.isArray(siteSettings?.dropdownCollections) && siteSettings.dropdownCollections.length > 0
+      ? siteSettings.dropdownCollections
+          .filter((item) => item?.title && item?.slug)
+          .map((item) => ({
+            label: item.title,
+            to: `/collections/${item.slug}`,
+          }))
+      : DEFAULT_FAMILY_LINKS
+
+  const productResourceLinks =
+    Array.isArray(siteSettings?.dropdownResourceLinks) && siteSettings.dropdownResourceLinks.length > 0
+      ? siteSettings.dropdownResourceLinks
+          .filter((item) => item?.enabled !== false && item?.label && item?.url)
+          .map((item) => ({
+            label: item.label,
+            to: item.url,
+          }))
+      : DEFAULT_PRODUCT_RESOURCE_LINKS
   const [query, setQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [isSearching, setIsSearching] = useState(false)
@@ -222,7 +265,7 @@ export default function Header() {
             align="center"
           >
             <NavigationMenuList className="nav-links nav-menu-list flex items-center gap-8 md:gap-9">
-              {NAV_LINKS.map(({ label, to, dropdown }) => (
+              {navLinks.map(({ label, to, dropdown }) => (
                 <NavigationMenuItem
                   key={label}
                   value={dropdown ? 'products' : undefined}
@@ -243,7 +286,7 @@ export default function Header() {
                       <NavigationMenuContent className="nav-dropdown">
                         <div className="nav-dropdown-section">
                           <span className="nav-dropdown-title">Product Types</span>
-                          {PRODUCT_CATEGORY_LINKS.map((item) => (
+                          {productCategoryLinks.map((item) => (
                             <Link
                               key={item.label}
                               to={item.to}
@@ -265,7 +308,7 @@ export default function Header() {
                             Collections
                           </Link>
                           <div className="nav-dropdown-grid">
-                            {FAMILY_LINKS.map((item) => (
+                            {familyLinks.map((item) => (
                               <Link
                                 key={item.label}
                                 to={item.to}
@@ -281,20 +324,43 @@ export default function Header() {
 
                         <div className="nav-dropdown-section">
                           <span className="nav-dropdown-title">Resources</span>
-                          {PRODUCT_RESOURCE_LINKS.map((item) => (
-                            <Link
-                              key={item.label}
-                              to={item.to}
-                              className={`nav-dropdown-link ${isLinkActive(item.to) ? 'nav-dropdown-link-active' : ''}`}
-                              onClick={closeNav}
-                              role="menuitem"
-                            >
-                              {item.label}
-                            </Link>
-                          ))}
+                          {productResourceLinks.map((item) =>
+                            isExternalHref(item.to) ? (
+                              <a
+                                key={item.label}
+                                href={item.to}
+                                target={item.to.startsWith('http') ? '_blank' : undefined}
+                                rel={item.to.startsWith('http') ? 'noopener noreferrer' : undefined}
+                                className="nav-dropdown-link"
+                                onClick={closeNav}
+                                role="menuitem"
+                              >
+                                {item.label}
+                              </a>
+                            ) : (
+                              <Link
+                                key={item.label}
+                                to={item.to}
+                                className={`nav-dropdown-link ${isLinkActive(item.to) ? 'nav-dropdown-link-active' : ''}`}
+                                onClick={closeNav}
+                                role="menuitem"
+                              >
+                                {item.label}
+                              </Link>
+                            )
+                          )}
                         </div>
                       </NavigationMenuContent>
                     </>
+                  ) : isExternalHref(to) ? (
+                    <a
+                      href={to}
+                      target={to.startsWith('http') ? '_blank' : undefined}
+                      rel={to.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      onClick={closeNav}
+                    >
+                      {label}
+                    </a>
                   ) : (
                     <Link
                       to={to}
