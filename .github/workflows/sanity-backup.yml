@@ -1,0 +1,57 @@
+name: Weekly Sanity Backup
+
+on:
+  schedule:
+    # Runs every Sunday at 02:00 UTC
+    - cron: '0 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      include_assets:
+        description: 'Include full media binaries (images/PDFs/CAD — large archive)'
+        required: false
+        default: 'false'
+        type: boolean
+
+jobs:
+  export-sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: sanity-studio/package-lock.json
+
+      - name: Install Sanity CLI dependencies
+        working-directory: sanity-studio
+        run: npm ci
+
+      - name: Export Sanity production dataset
+        working-directory: sanity-studio
+        env:
+          SANITY_AUTH_TOKEN: ${{ secrets.SANITY_BACKUP_TOKEN }}
+        run: |
+          if [ -z "$SANITY_AUTH_TOKEN" ]; then
+            echo "Error: SANITY_BACKUP_TOKEN repository secret is not set."
+            echo "Add a Sanity Viewer token at GitHub -> Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          DATE=$(date -u +%Y-%m-%d)
+          mkdir -p ../backups
+          if [ "${{ inputs.include_assets }}" = "true" ]; then
+            npx sanity dataset export production "../backups/aceray-sanity-full-${DATE}.tar.gz" --overwrite
+          else
+            npx sanity dataset export production "../backups/aceray-sanity-docs-${DATE}.tar.gz" --no-assets --overwrite
+          fi
+          ls -lh ../backups
+
+      - name: Upload backup artifact (90-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanity-backup-${{ github.run_id }}
+          path: backups/*.tar.gz
+          retention-days: 90
