@@ -325,10 +325,10 @@
     background: var(--color-white) !important;
     border: 1px solid var(--color-border) !important;
     border-radius: var(--radius-card) !important;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.22) !important;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28) !important;
     gap: 0 !important;
-    max-height: min(760px, calc(100vh - 64px)) !important;
-    max-width: min(1040px, calc(100vw - 48px)) !important;
+    max-height: min(880px, calc(100vh - 48px)) !important;
+    max-width: min(1360px, calc(100vw - 40px)) !important;
     overflow: hidden !important;
     padding: 0 !important;
     width: 100% !important;
@@ -365,16 +365,19 @@
 
   @media (min-width: 768px) {
     .installation-lightbox-grid {
-      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.8fr);
+      grid-template-columns: minmax(0, 1fr) 340px;
+      height: min(84vh, 840px);
     }
   }
 
   .installation-lightbox-media {
+    position: relative;
     background: #0d0f0e;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 320px;
+    height: 100%;
+    min-height: 0;
     overflow: hidden;
   }
 
@@ -387,21 +390,133 @@
     object-fit: cover;
     object-position: center;
     width: 100%;
+    animation: installationSlideFade 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes installationSlideFade {
+    from {
+      opacity: 0.35;
+      transform: scale(1.015);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .installation-lightbox-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(18, 22, 20, 0.52);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+  }
+
+  .installation-lightbox-arrow-prev {
+    left: 14px;
+  }
+
+  .installation-lightbox-arrow-next {
+    right: 14px;
+  }
+
+  .installation-lightbox-arrow:hover {
+    background: rgba(18, 22, 20, 0.82);
+    border-color: rgba(255, 255, 255, 0.6);
+    transform: translateY(-50%) scale(1.06);
+  }
+
+  .installation-lightbox-arrow:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+
+  .installation-lightbox-controls {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px 6px 14px;
+    border-radius: var(--radius-full);
+    background: rgba(18, 22, 20, 0.64);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+
+  .installation-lightbox-counter {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+  }
+
+  .installation-lightbox-play-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: var(--radius-full);
+    border: 0;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  .installation-lightbox-play-btn:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .installation-lightbox-play-btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .installation-lightbox-img {
+      animation: none;
+    }
   }
 
   @media (max-width: 767px) {
     .installation-lightbox-dialog {
-      max-height: calc(100vh - 32px) !important;
-      max-width: calc(100vw - 24px) !important;
+      max-height: calc(100vh - 24px) !important;
+      max-width: calc(100vw - 20px) !important;
       overflow-y: auto !important;
     }
 
     .installation-lightbox-media {
-      min-height: 240px;
+      min-height: 300px;
     }
 
     .installation-lightbox-img {
-      height: 45vh;
+      height: 56vh;
     }
   }
 
@@ -461,25 +576,26 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: var(--space-5);
+    gap: 1.5rem;
     min-width: 0;
     overflow-y: auto;
-    padding: var(--space-6);
+    padding: 1.5rem;
   }
 
   @media (min-width: 768px) {
     .installation-lightbox-info {
       border-left: 1px solid var(--color-border);
       border-top: 0;
-      max-height: min(760px, calc(100vh - 64px));
-      padding: var(--space-8);
+      max-height: min(84vh, 840px);
+      padding: 2.25rem 2rem 2rem;
     }
   }
 
   .installation-lightbox-header {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0.625rem;
+    padding-right: 2.75rem;
     text-align: left;
   }
 

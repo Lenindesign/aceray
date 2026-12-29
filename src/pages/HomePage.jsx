@@ -1,13 +1,17 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fetchSanityResult } from '@/lib/sanityHttp'
-import { optimizeSanityUrl } from '@/lib/sanityImageUrl'
+import { buildSanitySrcSet, optimizeSanityUrl } from '@/lib/sanityImageUrl'
 import { removeSeoJsonLd, setSeoMetadata, ACERAY_ORGANIZATION_SCHEMA, ACERAY_WEBSITE_SCHEMA } from '@/lib/seo'
 import { PRIMARY_CATEGORIES } from '@/constants'
 import ProductCard from '@/components/ProductCard'
 import CommercialSeatingGuide from '@/components/CommercialSeatingGuide'
 import PromotionalPublications from '@/components/PromotionalPublications'
+
+const HERO_AUTOPLAY_MS = 5500
+const HOME_SETTINGS_CACHE_KEY = 'aceray_home_settings_v1'
 
 const FEATURED_QUERY = `*[_type == "product" && isFeatured == true && (defined(imageUrl) || defined(mainImage.asset))] | order(_updatedAt desc) [0..7] {
   _id, title, slug, designer, categories, imageUrl, mainImage{asset->{_id, url}}
@@ -21,7 +25,8 @@ const SITE_SETTINGS_QUERY = `*[_type == "siteSettings" && _id == "siteSettings"]
     productSlug,
     imageUrl,
     thumbUrl,
-    "uploadedUrl": image.asset->url
+    "uploadedUrl": image.asset->url,
+    "hotspot": image.hotspot
   },
   categoryCards[]{
     subtitle,
@@ -50,18 +55,52 @@ const DEFAULT_HERO_SLIDES = [
   { title: "SPAZIO-R", designer: "A & T Studio", src: "/assets/migrated/Spazio-R-2M-2.webp", thumbSrc: "/assets/migrated/thumbs/Spazio-R-2M-2.webp", familySlug: "spazio", productSlug: "spazio-r" }
 ]
 
+function readCachedHomeSettings() {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(HOME_SETTINGS_CACHE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedHomeSettings(payload) {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(HOME_SETTINGS_CACHE_KEY, JSON.stringify(payload))
+  } catch {
+    // Ignore storage quota / private-mode restrictions
+  }
+}
+
 export default function HomePage() {
-  const [heroSlides, setHeroSlides] = useState(DEFAULT_HERO_SLIDES)
-  const [featuredCategories, setFeaturedCategories] = useState(DEFAULT_FEATURED_CATEGORIES)
+  const initialCache = readCachedHomeSettings()
+  const [heroSlides, setHeroSlides] = useState(
+    Array.isArray(initialCache?.heroSlides) && initialCache.heroSlides.length > 0
+      ? initialCache.heroSlides
+      : DEFAULT_HERO_SLIDES
+  )
+  const [featuredCategories, setFeaturedCategories] = useState(
+    Array.isArray(initialCache?.featuredCategories) && initialCache.featuredCategories.length > 0
+      ? initialCache.featuredCategories
+      : DEFAULT_FEATURED_CATEGORIES
+  )
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [heroIndex, setHeroIndex] = useState(0)
   const [dragDeltaX, setDragDeltaX] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const [isAnimating, setIsAnimating] = useState(false)
+  const [isHovered, setIsHovered] = useState(false)
+  const [isInView, setIsInView] = useState(true)
+  const [isTabVisible, setIsTabVisible] = useState(
+    typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+  )
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
 
   const bannerRef = useRef(null)
+  const thumbDockRef = useRef(null)
   const swipeStartRef = useRef(null)
   const swipeLastRef = useRef(null)
   const pointerIdRef = useRef(null)
@@ -73,6 +112,14 @@ export default function HomePage() {
 
   const navigate = useNavigate()
 
+  const isAutoplayPaused =
+    prefersReducedMotion ||
+    isDragging ||
+    isHovered ||
+    !isInView ||
+    !isTabVisible ||
+    heroSlides.length <= 1
+
   // Select slide helper
   const selectSlide = useCallback((nextIndex) => {
     const total = heroSlides.length || 1
@@ -82,12 +129,13 @@ export default function HomePage() {
 
   // Autoplay loop control with pause/resume support
   const startAutoplay = useCallback(() => {
-    if (prefersReducedMotion || heroSlides.length <= 1) return
     clearInterval(autoplayTimerRef.current)
+    autoplayTimerRef.current = null
+    if (isAutoplayPaused) return
     autoplayTimerRef.current = setInterval(() => {
       setHeroIndex((prev) => (prev + 1) % heroSlides.length)
-    }, 5000)
-  }, [prefersReducedMotion, heroSlides.length])
+    }, HERO_AUTOPLAY_MS)
+  }, [isAutoplayPaused, heroSlides.length])
 
   const stopAutoplay = useCallback(() => {
     if (autoplayTimerRef.current) {
@@ -100,6 +148,37 @@ export default function HomePage() {
     startAutoplay()
     return () => stopAutoplay()
   }, [startAutoplay, stopAutoplay])
+
+  // Pause autoplay & Ken Burns when hero scrolls off-screen
+  useEffect(() => {
+    const el = bannerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(entry.isIntersecting),
+      { threshold: 0.15 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Pause autoplay when browser tab is hidden
+  useEffect(() => {
+    const handleVisibility = () => setIsTabVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [])
+
+  // Smoothly center the active thumbnail inside the horizontal dock without scrolling the page
+  useEffect(() => {
+    const dock = thumbDockRef.current
+    if (!dock) return
+    const activeBtn = dock.querySelector('.hero-thumb-dot.active')
+    if (!activeBtn) return
+    const dockRect = dock.getBoundingClientRect()
+    const btnRect = activeBtn.getBoundingClientRect()
+    const targetLeft = dock.scrollLeft + (btnRect.left - dockRect.left) - dock.clientWidth / 2 + btnRect.width / 2
+    dock.scrollTo({ left: Math.max(0, targetLeft), behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+  }, [heroIndex, heroSlides.length, prefersReducedMotion])
 
   // Active Smooth Parallax Scroll Effect
   useEffect(() => {
@@ -147,18 +226,34 @@ export default function HomePage() {
       .then((settings) => {
         if (!settings) return
 
+        let nextSlides = null
+        let nextCategories = null
+
         if (Array.isArray(settings.heroSlides) && settings.heroSlides.length > 0) {
           const mappedSlides = settings.heroSlides
             .map((slide) => {
-              const src = slide.uploadedUrl ? optimizeSanityUrl(slide.uploadedUrl, { width: 1920, quality: 82 }) : slide.imageUrl
+              const rawSource = slide.uploadedUrl || slide.imageUrl
+              const src = slide.uploadedUrl
+                ? optimizeSanityUrl(slide.uploadedUrl, { width: 1600, quality: 82 })
+                : slide.imageUrl
+              const srcSet = slide.uploadedUrl
+                ? buildSanitySrcSet(slide.uploadedUrl, [800, 1280, 1920], 82)
+                : undefined
               const thumbSrc = slide.uploadedUrl
-                ? optimizeSanityUrl(slide.uploadedUrl, { width: 120, height: 120, quality: 80 })
+                ? optimizeSanityUrl(slide.uploadedUrl, { width: 120, height: 120, fit: 'crop', quality: 78 })
                 : (slide.thumbUrl || src)
+              const objectPosition =
+                slide.hotspot && typeof slide.hotspot.x === 'number' && typeof slide.hotspot.y === 'number'
+                  ? `${Math.round(slide.hotspot.x * 100)}% ${Math.round(slide.hotspot.y * 100)}%`
+                  : undefined
               return {
                 title: slide.title,
                 designer: slide.designer || '',
                 src,
+                srcSet,
+                rawSource,
                 thumbSrc,
+                objectPosition,
                 familySlug: slide.familySlug,
                 productSlug: slide.productSlug,
               }
@@ -166,6 +261,7 @@ export default function HomePage() {
             .filter((slide) => slide.title && slide.src && slide.familySlug)
 
           if (mappedSlides.length > 0) {
+            nextSlides = mappedSlides
             setHeroSlides(mappedSlides)
             setHeroIndex((prev) => (prev >= mappedSlides.length ? 0 : prev))
           }
@@ -182,8 +278,16 @@ export default function HomePage() {
             .filter((card) => card.title && card.cat && card.image)
 
           if (mappedCategories.length > 0) {
+            nextCategories = mappedCategories
             setFeaturedCategories(mappedCategories)
           }
+        }
+
+        if (nextSlides || nextCategories) {
+          writeCachedHomeSettings({
+            heroSlides: nextSlides || heroSlides,
+            featuredCategories: nextCategories || featuredCategories,
+          })
         }
       })
       .catch(() => {
@@ -426,6 +530,16 @@ export default function HomePage() {
     navigate(`/collections/${currentSlide.familySlug}`)
   }
 
+  const handleBannerKeyDown = (e) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      selectSlide(heroIndex + 1)
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      selectSlide(heroIndex - 1)
+    }
+  }
+
   const currentSlide = heroSlides[heroIndex] || heroSlides[0]
   const prevHeroIndex = (heroIndex - 1 + heroSlides.length) % heroSlides.length
   const nextHeroIndex = (heroIndex + 1) % heroSlides.length
@@ -439,7 +553,18 @@ export default function HomePage() {
       <div className="hero-container container">
         <section
           ref={bannerRef}
-          className={`hero-banner ${isDragging ? 'is-dragging' : ''} ${isAnimating ? 'is-animating' : ''}`}
+          className={`hero-banner ${isDragging ? 'is-dragging' : ''} ${isAnimating ? 'is-animating' : ''} ${isAutoplayPaused ? 'is-paused' : ''}`}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Featured Collections"
+          tabIndex={0}
+          onKeyDown={handleBannerKeyDown}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          onFocusCapture={() => setIsHovered(true)}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setIsHovered(false)
+          }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -450,6 +575,7 @@ export default function HomePage() {
             touchAction: 'pan-y',
             userSelect: 'none',
             WebkitUserSelect: 'none',
+            '--hero-duration': `${HERO_AUTOPLAY_MS}ms`,
           }}
         >
           {/* Preloaded Horizontal Slide Track for Seamless Dragging & Snapping */}
@@ -461,21 +587,25 @@ export default function HomePage() {
           >
             {heroSlides.map((slide, idx) => {
               const isActive = idx === heroIndex
-              const isAdjacent = Math.abs(idx - heroIndex) <= 1 || (heroIndex === 0 && idx === heroSlides.length - 1) || (heroIndex === heroSlides.length - 1 && idx === 0)
+              const isAdjacent = idx === prevHeroIndex || idx === nextHeroIndex
+              const isFirst = idx === 0
 
               return (
                 <div
-                  key={slide.title}
+                  key={`${slide.title}-${idx}`}
                   className={`hero-slide-item ${isActive ? 'active' : ''}`}
                   aria-hidden={!isActive}
                 >
                   <img
                     src={slide.src}
-                    alt={`${slide.title} commercial seating collection designed by ${slide.designer} for Aceray`}
+                    srcSet={slide.srcSet}
+                    sizes={slide.srcSet ? '(max-width: 768px) 100vw, min(1280px, 96vw)' : undefined}
+                    alt={`${slide.title} commercial seating collection${slide.designer ? ` designed by ${slide.designer}` : ''} for Aceray`}
                     className="hero-bg-slide-img"
-                    loading={idx === 0 || isAdjacent ? 'eager' : 'lazy'}
-                    fetchpriority={idx === 0 || isAdjacent ? 'high' : 'auto'}
-                    decoding="async"
+                    style={slide.objectPosition ? { objectPosition: slide.objectPosition } : undefined}
+                    loading={isFirst || isActive || isAdjacent ? 'eager' : 'lazy'}
+                    fetchPriority={isFirst ? 'high' : 'low'}
+                    decoding={isFirst ? 'sync' : 'async'}
                     width="1920"
                     height="1080"
                     draggable={false}
@@ -486,6 +616,36 @@ export default function HomePage() {
           </div>
           <div className="hero-overlay" />
 
+          {/* Prev / Next Navigation Chevrons */}
+          {heroSlides.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="hero-nav-arrow hero-nav-prev"
+                aria-label="Previous collection"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  selectSlide(heroIndex - 1)
+                }}
+              >
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="hero-nav-arrow hero-nav-next"
+                aria-label="Next collection"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  selectSlide(heroIndex + 1)
+                }}
+              >
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </>
+          )}
+
           {/* Hero Content & Active Slide Info */}
           <div
             className="hero-content"
@@ -494,43 +654,63 @@ export default function HomePage() {
               transition: isDragging ? 'none' : undefined,
             }}
           >
-            <div className="hero-slide-info">
+            <div className="hero-slide-info" key={currentSlide.title}>
               <span className="hero-slide-tag">COLLECTION</span>
               <h2 className="hero-slide-title">{currentSlide.title}</h2>
-              <p className="hero-slide-designer">Designed by {currentSlide.designer}</p>
+              {currentSlide.designer && (
+                <p className="hero-slide-designer">
+                  Designed by {currentSlide.designer.replace(/^(?:designed\s+by|design)\s*:?\s*/i, '')}
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Circular Product Thumbnail Markers */}
+          {/* Frosted Thumbnail Dock with Radial Progress */}
           <div className="hero-bottom-wrap">
-            <div className="hero-slide-indicators hero-thumb-markers">
-              {heroSlides.map((slide, idx) => (
-                <button
-                  key={slide.title}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    stopAutoplay()
-                    setHeroIndex(idx)
-                    startAutoplay()
-                  }}
-                  className={`hero-thumb-dot ${idx === heroIndex ? 'active' : ''}`}
-                  aria-label={`Go to slide ${idx + 1}: ${slide.title}`}
-                  title={`${slide.title} Collection by ${slide.designer}`}
-                >
-                  <img
-                    src={slide.thumbSrc || slide.src}
-                    alt={`${slide.title} seating collection`}
-                    width="52"
-                    height="52"
-                    loading="eager"
-                    fetchpriority="high"
-                    decoding="async"
-                    className="hero-thumb-img"
-                    draggable={false}
-                  />
-                </button>
-              ))}
+            <div className="hero-thumb-dock" ref={thumbDockRef}>
+              <div className="hero-slide-indicators hero-thumb-markers">
+                {heroSlides.map((slide, idx) => {
+                  const isActive = idx === heroIndex
+                  return (
+                    <button
+                      key={`${slide.title}-${idx}`}
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setHeroIndex(idx)
+                      }}
+                      className={`hero-thumb-dot ${isActive ? 'active' : ''}`}
+                      aria-label={`Go to slide ${idx + 1}: ${slide.title}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      title={`${slide.title}${slide.designer ? ` — ${slide.designer}` : ''}`}
+                    >
+                      <img
+                        src={slide.thumbSrc || slide.src}
+                        alt={`${slide.title} seating collection`}
+                        width="48"
+                        height="48"
+                        loading={idx < 4 ? 'eager' : 'lazy'}
+                        fetchPriority="low"
+                        decoding="async"
+                        className="hero-thumb-img"
+                        draggable={false}
+                      />
+                      {isActive && !prefersReducedMotion && (
+                        <svg
+                          key={`ring-${heroIndex}`}
+                          className="hero-thumb-ring"
+                          viewBox="0 0 56 56"
+                          aria-hidden="true"
+                        >
+                          <circle className="hero-thumb-ring-track" cx="28" cy="28" r="26" />
+                          <circle className="hero-thumb-ring-fill" cx="28" cy="28" r="26" />
+                        </svg>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </div>
         </section>

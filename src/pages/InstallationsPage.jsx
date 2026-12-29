@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, MapPin, ArrowRight, ExternalLink, Sparkles, Filter, X } from 'lucide-react'
+import { Search, MapPin, ArrowRight, Sparkles, Filter, X, ChevronLeft, ChevronRight, Play, Pause } from 'lucide-react'
 import { sanityFetch } from '@/sanityClient'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -136,9 +136,11 @@ export default function InstallationsPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState('All')
-  const [selectedItem, setSelectedItem] = useState(null)
+  const [selectedIndex, setSelectedIndex] = useState(null)
+  const [isPlaying, setIsPlaying] = useState(false)
   const [visibleCount, setVisibleCount] = useState(24)
   const sentinelRef = useRef(null)
+  const touchStartXRef = useRef(null)
 
   useEffect(() => {
     setSeoMetadata({
@@ -289,6 +291,75 @@ export default function InstallationsPage() {
     return filteredItems.slice(0, visibleCount)
   }, [filteredItems, visibleCount])
 
+  const selectedItem =
+    selectedIndex !== null && filteredItems.length > 0
+      ? filteredItems[selectedIndex % filteredItems.length]
+      : null
+
+  const closeModal = useCallback(() => {
+    setSelectedIndex(null)
+    setIsPlaying(false)
+  }, [])
+
+  const goToPrev = useCallback(() => {
+    if (filteredItems.length <= 1) return
+    setSelectedIndex((prev) => (prev === null ? 0 : (prev - 1 + filteredItems.length) % filteredItems.length))
+  }, [filteredItems.length])
+
+  const goToNext = useCallback(() => {
+    if (filteredItems.length <= 1) return
+    setSelectedIndex((prev) => (prev === null ? 0 : (prev + 1) % filteredItems.length))
+  }, [filteredItems.length])
+
+  // Reset modal if filter changes invalidate the active index
+  useEffect(() => {
+    if (selectedIndex !== null && selectedIndex >= filteredItems.length) {
+      closeModal()
+    }
+  }, [filteredItems.length, selectedIndex, closeModal])
+
+  // Preload adjacent slides for instant next/previous transitions
+  useEffect(() => {
+    if (selectedIndex === null || filteredItems.length <= 1) return
+    const nextIdx = (selectedIndex + 1) % filteredItems.length
+    const prevIdx = (selectedIndex - 1 + filteredItems.length) % filteredItems.length
+    ;[filteredItems[nextIdx], filteredItems[prevIdx]].forEach((neighbor) => {
+      if (neighbor?.url && !preloadedUrls.has(neighbor.url)) {
+        const img = new Image()
+        img.src = neighbor.url
+        img.onload = () => preloadedUrls.add(neighbor.url)
+      }
+    })
+  }, [selectedIndex, filteredItems])
+
+  // Keyboard navigation while lightbox is open (ArrowLeft / ArrowRight / Space)
+  useEffect(() => {
+    if (selectedIndex === null) return
+    function handleKeyDown(e) {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        e.stopPropagation()
+        goToNext()
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        e.stopPropagation()
+        goToPrev()
+      } else if (e.key === ' ' && e.target?.tagName !== 'BUTTON' && e.target?.tagName !== 'A') {
+        e.preventDefault()
+        setIsPlaying((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [selectedIndex, goToNext, goToPrev])
+
+  // Optional slideshow auto-advance (4.5s)
+  useEffect(() => {
+    if (!isPlaying || selectedIndex === null || filteredItems.length <= 1) return
+    const timer = setInterval(goToNext, 4500)
+    return () => clearInterval(timer)
+  }, [isPlaying, selectedIndex, filteredItems.length, goToNext])
+
   // IntersectionObserver Sentinel for automatic infinite scroll lazy-loading
   useEffect(() => {
     if (!sentinelRef.current) return
@@ -412,7 +483,7 @@ export default function InstallationsPage() {
               {visibleItems.map((item, index) => (
                 <div
                   key={item.id}
-                  onClick={() => setSelectedItem(item)}
+                  onClick={() => setSelectedIndex(index)}
                   className={`installation-card ${getMasonryTileVariant(index)}`}
                 >
                   <div className="installation-card-img-wrap">
@@ -453,18 +524,82 @@ export default function InstallationsPage() {
         )}
       </section>
 
-      {/* Interactive Lightbox Dialog Modal (Shadcn UI) */}
-      <Dialog open={!!selectedItem} onOpenChange={(open) => !open && setSelectedItem(null)}>
+      {/* Interactive Slideshow Lightbox Dialog Modal (Shadcn UI) */}
+      <Dialog open={!!selectedItem} onOpenChange={(open) => !open && closeModal()}>
         <DialogContent className="installation-lightbox-dialog">
           {selectedItem && (
             <div className="installation-lightbox-grid">
-              {/* High-Res Image Column */}
-              <div className="installation-lightbox-media">
+              {/* High-Res Image Column with Slideshow Controls */}
+              <div
+                className="installation-lightbox-media"
+                onTouchStart={(e) => {
+                  touchStartXRef.current = e.touches[0]?.clientX ?? null
+                }}
+                onTouchEnd={(e) => {
+                  const startX = touchStartXRef.current
+                  touchStartXRef.current = null
+                  if (startX === null) return
+                  const deltaX = (e.changedTouches[0]?.clientX ?? startX) - startX
+                  if (Math.abs(deltaX) >= 48) {
+                    if (deltaX < 0) goToNext()
+                    else goToPrev()
+                  }
+                }}
+              >
                 <img
+                  key={selectedItem.id}
                   src={selectedItem.url}
                   alt={selectedItem.projectName}
                   className="installation-lightbox-img"
                 />
+
+                {filteredItems.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="installation-lightbox-arrow installation-lightbox-arrow-prev"
+                      onClick={goToPrev}
+                      aria-label="Previous installation photo"
+                      title="Previous (←)"
+                    >
+                      <ChevronLeft className="size-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="installation-lightbox-arrow installation-lightbox-arrow-next"
+                      onClick={goToNext}
+                      aria-label="Next installation photo"
+                      title="Next (→)"
+                    >
+                      <ChevronRight className="size-5" aria-hidden="true" />
+                    </button>
+
+                    <div className="installation-lightbox-controls">
+                      <span className="installation-lightbox-counter">
+                        {selectedIndex + 1} / {filteredItems.length}
+                      </span>
+                      <button
+                        type="button"
+                        className="installation-lightbox-play-btn"
+                        onClick={() => setIsPlaying((prev) => !prev)}
+                        aria-label={isPlaying ? 'Pause slideshow' : 'Play slideshow'}
+                        title={isPlaying ? 'Pause slideshow (Space)' : 'Play slideshow (Space)'}
+                      >
+                        {isPlaying ? (
+                          <>
+                            <Pause className="size-3.5" aria-hidden="true" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="size-3.5" aria-hidden="true" />
+                            <span>Slideshow</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Information Column */}
@@ -496,20 +631,22 @@ export default function InstallationsPage() {
 
                 {/* CTAs */}
                 <div className="installation-lightbox-ctas">
-                  <Button asChild className="btn-primary installation-lightbox-button">
-                    <Link
-                      to={`/product/${selectedItem.productSlug}`}
-                      onClick={() => setSelectedItem(null)}
-                    >
-                      <span>View Product Page</span>
-                      <ArrowRight className="installation-lightbox-button-icon" />
-                    </Link>
-                  </Button>
+                  {selectedItem.productSlug && (
+                    <Button asChild className="btn-primary installation-lightbox-button">
+                      <Link
+                        to={`/product/${selectedItem.productSlug}`}
+                        onClick={closeModal}
+                      >
+                        <span>View Product Page</span>
+                        <ArrowRight className="installation-lightbox-button-icon" />
+                      </Link>
+                    </Button>
+                  )}
 
-                  <Button asChild variant="outline" className="btn-outline installation-lightbox-button">
+                  <Button asChild variant={selectedItem.productSlug ? 'outline' : 'default'} className={`${selectedItem.productSlug ? 'btn-outline' : 'btn-primary'} installation-lightbox-button`}>
                     <Link
-                      to="/contact"
-                      onClick={() => setSelectedItem(null)}
+                      to={`/contact?intent=quote&product=${encodeURIComponent(selectedItem.productTitle)}${selectedItem.productSlug ? `&slug=${encodeURIComponent(selectedItem.productSlug)}` : ''}`}
+                      onClick={closeModal}
                     >
                       <span>Request Quote / Specs</span>
                     </Link>
