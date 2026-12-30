@@ -15,7 +15,7 @@ import ProductCard from '@/components/ProductCard'
 import ProductStickyNav from '@/components/ProductStickyNav'
 import ProductSpecSheetPDF from '@/components/ProductSpecSheetPDF'
 import { sanityFetch } from '@/sanityClient'
-import { urlFor } from '@/lib/sanityImageUrl'
+import { urlFor, optimizeSanityUrl } from '@/lib/sanityImageUrl'
 import { getCollectionFamily, getFamilySlug, normalizeCategory, getEnrichedProductTitle, getCategorySuffix, getCanonicalCategory } from '@/lib/productFamilies'
 import { FAVORITES_CHANGED_EVENT, isFavoriteProduct, toggleFavoriteProduct } from '@/lib/favorites'
 import { removeSeoJsonLd, setSeoMetadata } from '@/lib/seo'
@@ -71,8 +71,8 @@ const PRODUCT_QUERY = `*[_type == "product" && (slug.current == $slug || lower(s
   _id, title, slug, designer, madeIn, categories, tags,
   imageUrl, galleryUrls, description,
   overallHeight, overallWidth, overallDepth, seatHeight, armHeight, weight, com, stacking, baseSize, topSize,
-  "mainImage": mainImage{asset->{_id, url}},
-  "gallery": gallery[]{asset->{_id, url}},
+  "mainImage": mainImage{crop, hotspot, asset->{_id, url}},
+  "gallery": gallery[]{crop, hotspot, asset->{_id, url}},
   productPdfs[]{_key, title, sourceUrl, file{asset->{_id, url, originalFilename}}},
   technicalDrawings[]{_key, title, file{asset->{_id, url, originalFilename}}},
   files3d[]{_key, title, file{asset->{_id, url, originalFilename}}},
@@ -80,7 +80,7 @@ const PRODUCT_QUERY = `*[_type == "product" && (slug.current == $slug || lower(s
 }`
 
 const COLLECTION_FAMILY_QUERY = `*[_type == "product" && slug.current != $slug && (defined(imageUrl) || defined(mainImage.asset)) && $family in categories] | order(_updatedAt desc) [0..11] {
-  _id, title, slug, imageUrl, categories, designer, mainImage{asset->{_id, url}}
+  _id, title, slug, imageUrl, categories, designer, mainImage{crop, hotspot, asset->{_id, url}}
 }`
 
 const RELATED_CANDIDATES_QUERY = `*[
@@ -94,7 +94,7 @@ const RELATED_CANDIDATES_QUERY = `*[
     ($designer != "" && designer == $designer)
   )
 ] | order(_updatedAt desc) [0..119] {
-  _id, title, slug, imageUrl, categories, tags, designer, madeIn, stacking, mainImage{asset->{_id, url}}
+  _id, title, slug, imageUrl, categories, tags, designer, madeIn, stacking, mainImage{crop, hotspot, asset->{_id, url}}
 }`
 
 const CURATED_PRODUCTS_BY_SLUG_QUERY = `*[
@@ -102,7 +102,7 @@ const CURATED_PRODUCTS_BY_SLUG_QUERY = `*[
   slug.current in $slugs &&
   (defined(imageUrl) || defined(mainImage.asset))
 ] {
-  _id, title, slug, imageUrl, categories, tags, designer, madeIn, stacking, mainImage{asset->{_id, url}}
+  _id, title, slug, imageUrl, categories, tags, designer, madeIn, stacking, mainImage{crop, hotspot, asset->{_id, url}}
 }`
 
 const MATERIAL_CATEGORIES = [
@@ -1222,7 +1222,9 @@ function ProductPage() {
         setRelatedSubtitle('')
 
         const enrichedTitle = getEnrichedProductTitle(p.title, p.categories)
-        const productImage = p.imageUrl || (p.mainImage?.asset?.url ? `${p.mainImage.asset.url}?auto=format&w=1200` : '')
+        const productImage = p.mainImage?.asset?.url
+          ? optimizeSanityUrl(p.mainImage.asset.url, { width: 1200, quality: 82, crop: p.mainImage.crop, hotspot: p.mainImage.hotspot })
+          : (p.imageUrl || '')
         const productDescription = `${enrichedTitle} designed by ${p.designer || 'Aceray'}. Explore commercial specifications, CAD dimensions, finish options, and hospitality photography.`
 
         removeSeoJsonLd('page-jsonld')
@@ -1438,8 +1440,15 @@ function ProductPage() {
   const getSanityUrl = (image) => {
     if (!image) return null
     if (typeof image === 'string') return image.includes('aceray.com') ? null : image
-    if (image.asset?.url) return image.asset.url
-    if (image.asset?._ref) return urlFor(image).url()
+    if (image.asset?.url) {
+      return optimizeSanityUrl(image.asset.url, {
+        width: 1400,
+        quality: 84,
+        crop: image.crop,
+        hotspot: image.hotspot,
+      })
+    }
+    if (image.asset?._ref) return urlFor(image).auto('format').width(1400).quality(84).url()
     return null
   }
   const isConfiguratorProduct = slug === '100-01' || product.slug?.current === '100-01'

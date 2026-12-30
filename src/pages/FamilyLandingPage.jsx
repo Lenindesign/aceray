@@ -9,7 +9,7 @@ import { removeSeoJsonLd, setSeoMetadata, createBreadcrumbJsonLd, ACERAY_ORGANIZ
 
 const FAMILY_PRODUCTS_QUERY = `*[_type == "product" && (defined(imageUrl) || defined(mainImage.asset))] | order(title asc) [0...1000] {
   _id, title, slug, categories, tags, imageUrl, galleryUrls, designer, madeIn,
-  mainImage{asset->{_id, url}}
+  mainImage{crop, hotspot, asset->{_id, url}}
 }`
 
 const FAMILY_MATERIALS = [

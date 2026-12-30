@@ -127,7 +127,7 @@ export default function CatalogPage() {
         ${HAS_PRODUCT_IMAGE} &&
         slug.current in $favoriteSlugs
       ] {
-        _id, title, slug, categories, imageUrl, mainImage{asset-> {_id, url}}, designer, madeIn, overallWidth, overallDepth, overallHeight, seatHeight, materials, features, tags
+        _id, title, slug, categories, imageUrl, mainImage{crop, hotspot, asset->{_id, url}}, designer, madeIn, overallWidth, overallDepth, overallHeight, seatHeight, materials, features, tags
       }`
 
       sanityFetch(favoritesQuery, { favoriteSlugs: pageSlugs })
@@ -178,7 +178,7 @@ export default function CatalogPage() {
     }
 
     const itemsQuery = `*[${filters}] | order(title asc) [${offset}...${limit}] {
-       _id, title, slug, categories, imageUrl, mainImage{asset-> {_id, url}}, designer, madeIn, overallWidth, overallDepth, overallHeight, seatHeight, materials, features, tags
+       _id, title, slug, categories, imageUrl, mainImage{crop, hotspot, asset->{_id, url}}, designer, madeIn, overallWidth, overallDepth, overallHeight, seatHeight, materials, features, tags
     }`
 
     const countQuery = `count(*[${filters}])`

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fetchSanityResult } from '@/lib/sanityHttp'
-import { buildSanitySrcSet, optimizeSanityUrl } from '@/lib/sanityImageUrl'
+import { buildSanitySrcSet, optimizeSanityUrl, getSanityObjectPosition } from '@/lib/sanityImageUrl'
 import { removeSeoJsonLd, setSeoMetadata, ACERAY_ORGANIZATION_SCHEMA, ACERAY_WEBSITE_SCHEMA } from '@/lib/seo'
 import { PRIMARY_CATEGORIES } from '@/constants'
 import ProductCard from '@/components/ProductCard'
@@ -11,10 +11,10 @@ import CommercialSeatingGuide from '@/components/CommercialSeatingGuide'
 import PromotionalPublications from '@/components/PromotionalPublications'
 
 const HERO_AUTOPLAY_MS = 5500
-const HOME_SETTINGS_CACHE_KEY = 'aceray_home_settings_v1'
+const HOME_SETTINGS_CACHE_KEY = 'aceray_home_settings_v2'
 
 const FEATURED_QUERY = `*[_type == "product" && isFeatured == true && (defined(imageUrl) || defined(mainImage.asset))] | order(_updatedAt desc) [0..7] {
-  _id, title, slug, designer, categories, imageUrl, mainImage{asset->{_id, url}}
+  _id, title, slug, designer, categories, imageUrl, mainImage{crop, hotspot, asset->{_id, url}}
 }`
 
 const SITE_SETTINGS_QUERY = `*[_type == "siteSettings" && _id == "siteSettings"][0]{
@@ -26,12 +26,15 @@ const SITE_SETTINGS_QUERY = `*[_type == "siteSettings" && _id == "siteSettings"]
     imageUrl,
     thumbUrl,
     "uploadedUrl": image.asset->url,
+    "crop": image.crop,
     "hotspot": image.hotspot
   },
   categoryCards[]{
     subtitle,
     imageUrl,
     "uploadedUrl": image.asset->url,
+    "crop": image.crop,
+    "hotspot": image.hotspot,
     "categoryTitle": category->title,
     "categorySlug": category->slug.current
   }
@@ -234,18 +237,15 @@ export default function HomePage() {
             .map((slide) => {
               const rawSource = slide.uploadedUrl || slide.imageUrl
               const src = slide.uploadedUrl
-                ? optimizeSanityUrl(slide.uploadedUrl, { width: 1600, quality: 82 })
+                ? optimizeSanityUrl(slide.uploadedUrl, { width: 1600, quality: 82, crop: slide.crop, hotspot: slide.hotspot })
                 : slide.imageUrl
               const srcSet = slide.uploadedUrl
-                ? buildSanitySrcSet(slide.uploadedUrl, [800, 1280, 1920], 82)
+                ? buildSanitySrcSet(slide.uploadedUrl, [800, 1280, 1920], 82, { crop: slide.crop, hotspot: slide.hotspot })
                 : undefined
               const thumbSrc = slide.uploadedUrl
-                ? optimizeSanityUrl(slide.uploadedUrl, { width: 120, height: 120, fit: 'crop', quality: 78 })
+                ? optimizeSanityUrl(slide.uploadedUrl, { width: 120, height: 120, fit: 'crop', quality: 78, crop: slide.crop, hotspot: slide.hotspot })
                 : (slide.thumbUrl || src)
-              const objectPosition =
-                slide.hotspot && typeof slide.hotspot.x === 'number' && typeof slide.hotspot.y === 'number'
-                  ? `${Math.round(slide.hotspot.x * 100)}% ${Math.round(slide.hotspot.y * 100)}%`
-                  : undefined
+              const objectPosition = getSanityObjectPosition(slide.hotspot, slide.crop)
               return {
                 title: slide.title,
                 designer: slide.designer || '',
@@ -273,7 +273,9 @@ export default function HomePage() {
               title: card.categoryTitle,
               subtitle: card.subtitle || (card.categoryTitle ? `Explore ${card.categoryTitle}` : ''),
               cat: card.categorySlug,
-              image: card.uploadedUrl || card.imageUrl,
+              image: card.uploadedUrl
+                ? optimizeSanityUrl(card.uploadedUrl, { width: 900, quality: 80, crop: card.crop, hotspot: card.hotspot })
+                : card.imageUrl,
             }))
             .filter((card) => card.title && card.cat && card.image)
 

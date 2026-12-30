@@ -11,6 +11,7 @@ import {
 import { PRIMARY_CATEGORIES } from '@/constants'
 import { FAMILY_HERO_IMAGES } from '@/lib/productFamilies'
 import { isExternalHref, useSiteSettings } from '@/lib/useSiteSettings'
+import { optimizeSanityUrl } from '@/lib/sanityImageUrl'
 
 import logoSvg from '@/assets/logo.svg'
 
@@ -145,7 +146,7 @@ export default function Header() {
         : `title match $term || family match $term || slug.current match $term || designer match $term || count((categories[])[@ match $term]) > 0 || count((tags[])[@ match $term]) > 0 || description match $term`
 
       const searchQuery = `*[_type == "product" && (defined(imageUrl) || defined(mainImage.asset)) && (${matchConditions})] | order(select(title match $term => 0, family match $term => 0, slug.current match $term => 1, designer match $term => 2, 3), title asc) [0...100]{
-        _id, title, slug, imageUrl, mainImage{asset->{_id, url}}, categories, designer, family
+        _id, title, slug, imageUrl, mainImage{crop, hotspot, asset->{_id, url}}, categories, designer, family
       }`
 
       fetchSanityResult(searchQuery, { term })
@@ -407,7 +408,15 @@ export default function Header() {
                   <>
                     <div className="nav-search-results-list">
                       {searchResults.map((item) => {
-                        const imgUrl = item.mainImage?.asset?.url || (item.imageUrl && !item.imageUrl.includes('aceray.com') ? item.imageUrl : '/assets/images/placeholder.jpg')
+                        const rawImgUrl = item.mainImage?.asset?.url || (item.imageUrl && !item.imageUrl.includes('aceray.com') ? item.imageUrl : '/assets/images/placeholder.jpg')
+                        const imgUrl = optimizeSanityUrl(rawImgUrl, {
+                          width: 120,
+                          height: 120,
+                          fit: 'crop',
+                          quality: 75,
+                          crop: item.mainImage?.crop,
+                          hotspot: item.mainImage?.hotspot,
+                        })
                         const category = item.categories?.[0] || 'Product'
                         return (
                           <div

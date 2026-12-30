@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, MapPin, ArrowRight, Sparkles, Filter, X, ChevronLeft, ChevronRight, Play, Pause } from 'lucide-react'
+import { Search, MapPin, ArrowRight, Sparkles, X, ChevronLeft, ChevronRight, Play, Pause } from 'lucide-react'
 import { sanityFetch } from '@/sanityClient'
+import { optimizeSanityUrl, buildSanitySrcSet, getSanityObjectPosition } from '@/lib/sanityImageUrl'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { removeSeoJsonLd, setSeoMetadata, createBreadcrumbJsonLd, ACERAY_ORGANIZATION_SCHEMA } from '@/lib/seo'
 import {
   Dialog,
@@ -15,48 +15,84 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 
-// Pre-loader cache for instant seamless image rendering without layout shifts
+const INSTALLATIONS_CACHE_KEY = 'aceray_installations_v3'
+const INSTALLATIONS_CACHE_TTL_MS = 15 * 60 * 1000
+const INITIAL_VISIBLE_COUNT = 20
+const LOAD_MORE_BATCH = 24
+const THUMB_WIDTHS = [360, 560, 760]
+const THUMB_SIZES = '(min-width: 1280px) 25vw, (min-width: 900px) 33vw, (min-width: 640px) 50vw, 100vw'
+const LIGHTBOX_WIDTHS = [1000, 1400, 1800]
+const LIGHTBOX_SIZES = '(min-width: 768px) 75vw, 100vw'
+
+// Pre-loader cache for already-decoded URLs in the current session
 const preloadedUrls = new Set()
 
-function InstallationImage({ src, alt, className }) {
+function getThumbUrl(url, crop, hotspot) {
+  return optimizeSanityUrl(url, { width: 560, quality: 75, crop, hotspot })
+}
+
+function getLightboxUrl(url, crop, hotspot) {
+  return optimizeSanityUrl(url, { width: 1600, quality: 84, crop, hotspot })
+}
+
+function readCachedInstallations() {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(INSTALLATIONS_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed?.items) || parsed.items.length === 0) return null
+    if (Date.now() - (parsed.timestamp || 0) > INSTALLATIONS_CACHE_TTL_MS) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeCachedInstallations(items) {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(
+      INSTALLATIONS_CACHE_KEY,
+      JSON.stringify({ timestamp: Date.now(), items })
+    )
+  } catch {
+    // Ignore storage quota / private-mode restrictions
+  }
+}
+
+function InstallationImage({ src, srcSet, sizes, alt, className, eager = false, priority = false, dominantBg, objectPosition }) {
+  const imgRef = useRef(null)
   const [loaded, setLoaded] = useState(() => preloadedUrls.has(src))
 
   useEffect(() => {
-    if (!src || loaded) return
-    let active = true
-    const img = new Image()
-    img.src = src
-    if (img.complete) {
+    const el = imgRef.current
+    if (el && el.complete && el.naturalWidth > 0) {
       preloadedUrls.add(src)
       setLoaded(true)
-    } else {
-      img.onload = () => {
-        if (active) {
-          preloadedUrls.add(src)
-          setLoaded(true)
-        }
-      }
     }
-    return () => {
-      active = false
-    }
-  }, [src, loaded])
+  }, [src])
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
-      {!loaded && (
-        <div className="absolute inset-0 bg-[#e5e4de] animate-pulse" />
-      )}
+    <div
+      className="relative w-full h-full overflow-hidden"
+      style={dominantBg ? { backgroundColor: dominantBg } : undefined}
+    >
       <img
+        ref={imgRef}
         src={src}
+        srcSet={srcSet}
+        sizes={sizes}
         alt={alt}
-        loading="lazy"
-        decoding="async"
+        loading={eager ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        decoding={priority ? 'sync' : 'async'}
+        style={objectPosition ? { objectPosition } : undefined}
         onLoad={() => {
           preloadedUrls.add(src)
           setLoaded(true)
         }}
-        className={`${className} ${loaded ? 'opacity-100' : 'opacity-0'} transition-opacity duration-300 ease-out`}
+        className={`${className} ${loaded ? 'opacity-100' : 'opacity-0'} transition-opacity duration-200 ease-out`}
       />
     </div>
   )
@@ -132,13 +168,14 @@ function getMasonryTileVariant(index) {
 }
 
 export default function InstallationsPage() {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
+  const initialCache = useMemo(() => readCachedInstallations(), [])
+  const [items, setItems] = useState(() => initialCache?.items || [])
+  const [loading, setLoading] = useState(() => !initialCache)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState('All')
   const [selectedIndex, setSelectedIndex] = useState(null)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [visibleCount, setVisibleCount] = useState(24)
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT)
   const sentinelRef = useRef(null)
   const touchStartXRef = useRef(null)
 
@@ -167,25 +204,40 @@ export default function InstallationsPage() {
     })
     removeSeoJsonLd('product-jsonld')
 
+    // Skip network refetch when fresh session cache is under 5 minutes old
+    if (initialCache && Date.now() - (initialCache.timestamp || 0) < 5 * 60 * 1000) {
+      return
+    }
+
+    let cancelled = false
+
     async function fetchInstallations() {
-      setLoading(true)
+      if (!initialCache) setLoading(true)
       try {
         const query = `{
-          "products": *[_type == "product" && (count(gallery) > 0 || defined(mainImage.asset))] {
+          "products": *[_type == "product" && count(gallery[
+            isInstallation == true ||
+            asset->isInstallation == true ||
+            "installation" in asset->opt.media.tags[]->name.current ||
+            "installation" in asset->tags[]->name.current ||
+            "installation" in asset->tags[]->title ||
+            "installation" in asset->tags[]
+          ]) > 0] {
             _id, title, "slug": slug.current, designer, categories,
-            "galleryAssets": gallery[]{
+            "galleryAssets": gallery[
+              isInstallation == true ||
+              asset->isInstallation == true ||
+              "installation" in asset->opt.media.tags[]->name.current ||
+              "installation" in asset->tags[]->name.current ||
+              "installation" in asset->tags[]->title ||
+              "installation" in asset->tags[]
+            ]{
               "url": asset->url,
               "originalFilename": asset->originalFilename,
               "title": asset->title,
-              "altText": asset->altText,
-              "isTaggedInstallation": (
-                isInstallation == true ||
-                asset->isInstallation == true ||
-                "installation" in asset->opt.media.tags[]->name.current ||
-                "installation" in asset->tags[]->name.current ||
-                "installation" in asset->tags[]->title ||
-                "installation" in asset->tags[]
-              ),
+              "dominantBg": asset->metadata.palette.dominant.background,
+              "crop": crop,
+              "hotspot": hotspot,
               "projectName": coalesce(projectName, asset->projectName)
             }
           },
@@ -200,28 +252,29 @@ export default function InstallationsPage() {
             "url": url,
             originalFilename,
             title,
-            altText,
+            "dominantBg": metadata.palette.dominant.background,
             projectName
           }
         }`
 
         const data = await sanityFetch(query)
+        if (cancelled) return
+
         const allPhotos = []
         const addedUrls = new Set()
 
         // 1. Process products with gallery images tagged 'installation' in CMS
         data?.products?.forEach((product) => {
           const category = product.categories?.[0] || 'Seating'
-          const taggedGalleryAssets = (product.galleryAssets || []).filter(
-            (a) => a && a.url && a.isTaggedInstallation === true
-          )
-
-          taggedGalleryAssets.forEach((assetObj, idx) => {
-            if (!addedUrls.has(assetObj.url)) {
+          ;(product.galleryAssets || []).forEach((assetObj, idx) => {
+            if (assetObj?.url && !addedUrls.has(assetObj.url)) {
               addedUrls.add(assetObj.url)
               allPhotos.push({
                 id: `${product._id}-${idx}`,
                 url: assetObj.url,
+                dominantBg: assetObj.dominantBg || '',
+                crop: assetObj.crop || null,
+                hotspot: assetObj.hotspot || null,
                 productTitle: product.title,
                 productSlug: product.slug,
                 designer: product.designer || 'Aceray Design Team',
@@ -240,6 +293,7 @@ export default function InstallationsPage() {
             allPhotos.push({
               id: `asset-${assetObj._id || idx}`,
               url: assetObj.url,
+              dominantBg: assetObj.dominantBg || '',
               productTitle: cleanTitle,
               productSlug: '',
               designer: 'Aceray Design Team',
@@ -249,18 +303,22 @@ export default function InstallationsPage() {
           }
         })
 
-        // Shuffle slightly for varied visual masonry display
+        // Shuffle for varied visual masonry display, then cache in sessionStorage
         const shuffled = allPhotos.sort(() => 0.5 - Math.random())
         setItems(shuffled)
+        writeCachedInstallations(shuffled)
       } catch (err) {
         console.error('Failed to load installation showcase:', err)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchInstallations()
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [initialCache])
 
   // Filter items based on search query and category
   const filteredItems = useMemo(() => {
@@ -318,16 +376,18 @@ export default function InstallationsPage() {
     }
   }, [filteredItems.length, selectedIndex, closeModal])
 
-  // Preload adjacent slides for instant next/previous transitions
+  // Preload adjacent optimized lightbox slides for instant next/previous transitions
   useEffect(() => {
     if (selectedIndex === null || filteredItems.length <= 1) return
     const nextIdx = (selectedIndex + 1) % filteredItems.length
     const prevIdx = (selectedIndex - 1 + filteredItems.length) % filteredItems.length
     ;[filteredItems[nextIdx], filteredItems[prevIdx]].forEach((neighbor) => {
-      if (neighbor?.url && !preloadedUrls.has(neighbor.url)) {
+      if (!neighbor?.url) return
+      const optimized = getLightboxUrl(neighbor.url, neighbor.crop, neighbor.hotspot)
+      if (!preloadedUrls.has(optimized)) {
         const img = new Image()
-        img.src = neighbor.url
-        img.onload = () => preloadedUrls.add(neighbor.url)
+        img.src = optimized
+        img.onload = () => preloadedUrls.add(optimized)
       }
     })
   }, [selectedIndex, filteredItems])
@@ -360,93 +420,84 @@ export default function InstallationsPage() {
     return () => clearInterval(timer)
   }, [isPlaying, selectedIndex, filteredItems.length, goToNext])
 
-  // IntersectionObserver Sentinel for automatic infinite scroll lazy-loading
+  // IntersectionObserver Sentinel for automatic infinite scroll
   useEffect(() => {
     if (!sentinelRef.current) return
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && visibleCount < filteredItems.length) {
-          setVisibleCount((prev) => {
-            const nextCount = Math.min(prev + 24, filteredItems.length)
-            // Proactively pre-fetch image assets for the newly visible items in background
-            filteredItems.slice(prev, nextCount).forEach((item) => {
-              if (item.url && !preloadedUrls.has(item.url)) {
-                const img = new Image()
-                img.src = item.url
-                img.onload = () => preloadedUrls.add(item.url)
-              }
-            })
-            return nextCount
-          })
+          setVisibleCount((prev) => Math.min(prev + LOAD_MORE_BATCH, filteredItems.length))
         }
       },
-      { rootMargin: '1200px 0px' }
+      { rootMargin: '900px 0px' }
     )
     observer.observe(sentinelRef.current)
     return () => observer.disconnect()
-  }, [visibleCount, filteredItems])
+  }, [visibleCount, filteredItems.length])
 
   return (
     <div className="installations-page min-h-screen bg-[var(--color-bg-card)] text-[var(--color-text-main)]">
-      {/* Hero Banner */}
-      <section className="installations-hero">
-        <div className="installations-hero-content">
-          <Badge className="installations-hero-badge">
-            Project Showcase
-          </Badge>
-          <h1 className="installations-hero-title">
-            Installation Gallery
-          </h1>
-          <p className="installations-hero-subtitle">
-            Explore real-world hospitality installations featuring Aceray seating, tables, and custom furniture across premier hotels, resorts, and dining spaces.
-          </p>
+      {/* Compact Editorial Gallery Header + Filter Bar */}
+      <header className="installations-header">
+        <div className="container">
+          <div className="installations-header-top">
+            <div className="installations-title-group">
+              <h1 className="installations-title">
+                Installation Gallery
+              </h1>
+              {!loading && (
+                <span className="installations-count-text">
+                  {filteredItems.length} {filteredItems.length === 1 ? 'photo' : 'photos'}
+                </span>
+              )}
+            </div>
 
-          {/* Search & Filter Bar */}
-          <div className="installations-search-wrap">
-            <Search className="installations-search-icon" />
-            <input
-              type="text"
-              placeholder="Search projects, hotels, products..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="installations-search-input"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="installations-search-clear"
-                aria-label="Clear search"
-              >
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Filter Tabs */}
-      <section className="container">
-        <div className="installations-filter-bar">
-          <div className="installations-filter-pills">
-            <Filter className="size-4 text-[var(--color-primary)] mr-1 flex-shrink-0" />
-            {CATEGORY_FILTERS.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => {
-                  setActiveCategory(cat)
-                  setVisibleCount(24)
+            <div className="installations-search-wrap">
+              <Search className="installations-search-icon" aria-hidden="true" />
+              <input
+                type="text"
+                placeholder="Search projects, hotels, products..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setVisibleCount(INITIAL_VISIBLE_COUNT)
                 }}
-                className={`installations-pill ${activeCategory === cat ? 'active' : ''}`}
-              >
-                {cat}
-              </button>
-            ))}
+                className="installations-search-input"
+                aria-label="Search installation gallery"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="installations-search-clear"
+                  aria-label="Clear search"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
-          <span className="installations-count-text">
-            Showing {filteredItems.length} installation photos
-          </span>
+
+          <div className="installations-filter-bar" role="region" aria-label="Filter installations by category">
+            <div className="installations-filter-pills">
+              {CATEGORY_FILTERS.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setActiveCategory(cat)
+                    setVisibleCount(INITIAL_VISIBLE_COUNT)
+                  }}
+                  className={`installations-pill ${activeCategory === cat ? 'active' : ''}`}
+                  aria-pressed={activeCategory === cat}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      </section>
+      </header>
 
       {/* Masonry Image Gallery Section */}
       <section className="container installations-section">
@@ -455,7 +506,7 @@ export default function InstallationsPage() {
             {[...Array(12)].map((_, i) => (
               <Skeleton
                 key={i}
-                className="w-full h-64 rounded-[16px] break-inside-avoid bg-gray-200 animate-pulse mb-4"
+                className={`installation-skeleton-tile ${getMasonryTileVariant(i)}`}
               />
             ))}
           </div>
@@ -488,9 +539,15 @@ export default function InstallationsPage() {
                 >
                   <div className="installation-card-img-wrap">
                     <InstallationImage
-                      src={item.url}
+                      src={getThumbUrl(item.url, item.crop, item.hotspot)}
+                      srcSet={buildSanitySrcSet(item.url, THUMB_WIDTHS, 75, { crop: item.crop, hotspot: item.hotspot })}
+                      sizes={THUMB_SIZES}
                       alt={`${item.projectName} - ${item.productTitle}`}
                       className="installation-card-img"
+                      eager={index < 8}
+                      priority={index < 4}
+                      dominantBg={item.dominantBg}
+                      objectPosition={getSanityObjectPosition(item.hotspot, item.crop)}
                     />
                     <div className="installation-card-overlay">
                       <span className="installation-card-badge">
@@ -513,7 +570,7 @@ export default function InstallationsPage() {
             {visibleCount < filteredItems.length && (
               <div ref={sentinelRef} className="text-center pt-12">
                 <Button
-                  onClick={() => setVisibleCount((prev) => Math.min(prev + 24, filteredItems.length))}
+                  onClick={() => setVisibleCount((prev) => Math.min(prev + LOAD_MORE_BATCH, filteredItems.length))}
                   className="btn-primary px-8 py-3 text-sm rounded-full tracking-wider uppercase"
                 >
                   Load More Installations ({filteredItems.length - visibleCount} remaining)
@@ -548,9 +605,12 @@ export default function InstallationsPage() {
               >
                 <img
                   key={selectedItem.id}
-                  src={selectedItem.url}
+                  src={getLightboxUrl(selectedItem.url, selectedItem.crop, selectedItem.hotspot)}
+                  srcSet={buildSanitySrcSet(selectedItem.url, LIGHTBOX_WIDTHS, 84, { crop: selectedItem.crop, hotspot: selectedItem.hotspot })}
+                  sizes={LIGHTBOX_SIZES}
                   alt={selectedItem.projectName}
                   className="installation-lightbox-img"
+                  style={getSanityObjectPosition(selectedItem.hotspot, selectedItem.crop) ? { objectPosition: getSanityObjectPosition(selectedItem.hotspot, selectedItem.crop) } : undefined}
                 />
 
                 {filteredItems.length > 1 && (

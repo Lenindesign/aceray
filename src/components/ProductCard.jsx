@@ -3,7 +3,7 @@ import { Heart } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { FAVORITES_CHANGED_EVENT, isFavoriteProduct, toggleFavoriteProduct } from '@/lib/favorites'
 
-import { optimizeSanityUrl } from '@/lib/sanityImageUrl'
+import { optimizeSanityUrl, getSanityObjectPosition } from '@/lib/sanityImageUrl'
 
 export default function ProductCard({ product, className = '', layout = 'grid' }) {
   const [isFavorite, setIsFavorite] = useState(false)
@@ -32,21 +32,28 @@ export default function ProductCard({ product, className = '', layout = 'grid' }
     : (product.category || 'Seating')
 
   let imageUrl = '/assets/images/placeholder.jpg'
+  let imageCrop = null
+  let imageHotspot = null
   if (product.mainImage?.asset?.url) {
     imageUrl = product.mainImage.asset.url
+    imageCrop = product.mainImage.crop || null
+    imageHotspot = product.mainImage.hotspot || null
   } else if (product.mainImage?.asset?._ref || product.mainImage?.asset?._id) {
     imageUrl = product.imageUrl && !product.imageUrl.includes('aceray.com') ? product.imageUrl : '/assets/images/placeholder.jpg'
   } else if (product.imageUrl && !product.imageUrl.includes('aceray.com')) {
     imageUrl = product.imageUrl
   } else if (Array.isArray(product.gallery) && product.gallery[0]?.asset?.url) {
     imageUrl = product.gallery[0].asset.url
+    imageCrop = product.gallery[0].crop || null
+    imageHotspot = product.gallery[0].hotspot || null
   }
 
   function handleFavoriteClick() {
     setIsFavorite(toggleFavoriteProduct(slug))
   }
 
-  const finalImageUrl = optimizeSanityUrl(imageUrl, { width: 450, quality: 75 })
+  const finalImageUrl = optimizeSanityUrl(imageUrl, { width: 450, quality: 75, crop: imageCrop, hotspot: imageHotspot })
+  const imageObjectPosition = getSanityObjectPosition(imageHotspot, imageCrop)
 
   if (layout === 'list') {
     return (
@@ -64,6 +71,7 @@ export default function ProductCard({ product, className = '', layout = 'grid' }
         <Link to={`/product/${encodeURIComponent(slug)}`} className="product-image-wrapper product-list-image-wrapper">
           <img
             src={finalImageUrl}
+            style={imageObjectPosition ? { objectPosition: imageObjectPosition } : undefined}
             alt={
               product.mainImage?.alt ||
               product.alt ||
@@ -142,6 +150,7 @@ export default function ProductCard({ product, className = '', layout = 'grid' }
         <div className="product-image-wrapper">
           <img
             src={finalImageUrl}
+            style={imageObjectPosition ? { objectPosition: imageObjectPosition } : undefined}
             alt={
               product.mainImage?.alt ||
               product.alt ||

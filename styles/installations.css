@@ -1,119 +1,110 @@
 /* ── Installation Gallery Page Styles ──────────────────────────── */
 @layer components {
-  .installations-hero {
-    background: #1c2420;
-    color: #ffffff;
-    padding-top: 80px;
-    padding-bottom: 80px;
-    position: relative;
-    text-align: center;
+  .installations-header {
+    background: var(--color-white);
+    border-bottom: 1px solid var(--color-border);
+    padding-top: 20px;
+    padding-bottom: 14px;
   }
 
-  @media (min-width: 768px) {
-    .installations-hero {
-      padding-top: 100px;
-      padding-bottom: 100px;
-    }
-  }
-
-  .installations-hero-content {
+  .installations-header-top {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 24px;
-    max-width: 800px;
-    margin: 0 auto;
-    padding-inline: 24px;
+    justify-content: space-between;
+    gap: 14px 20px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
   }
 
-  .installations-hero-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 20px !important;
-    border-radius: var(--radius-full) !important;
-    background: var(--color-primary) !important;
-    color: #ffffff !important;
-    font-family: var(--font-sans) !important;
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.12em !important;
-    text-transform: uppercase !important;
-    line-height: 1.2 !important;
-    border: none !important;
+  .installations-title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
   }
 
-  .installations-hero-title {
+  .installations-title {
     font-family: var(--font-heading);
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-size: clamp(1.4rem, 2.4vw, 1.9rem);
     font-weight: 500;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: #ffffff;
+    color: var(--color-text-main);
     margin: 0;
     line-height: 1.15;
   }
 
-  .installations-hero-subtitle {
+  .installations-count-text {
     font-family: var(--font-sans);
-    font-size: var(--font-size-base);
-    color: #d0d8d3;
-    line-height: 1.65;
-    max-width: 640px;
-    margin: 0 auto;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .installations-search-wrap {
     position: relative;
     width: 100%;
-    max-width: 460px;
-    margin-top: 24px;
+    max-width: 340px;
   }
 
   .installations-search-input {
     width: 100%;
-    padding: var(--space-3) var(--space-4) var(--space-3) 2.75rem;
-    border-radius: var(--radius-btn); /* 4px */
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    color: #ffffff;
+    height: 40px;
+    padding: 0 2.25rem 0 2.5rem;
+    border-radius: var(--radius-btn);
+    background: var(--color-bg-light, #f6f7f5);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-main);
     font-family: var(--font-sans);
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     outline: none;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .installations-search-input:focus {
     border-color: var(--color-primary);
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--color-white);
+    box-shadow: 0 0 0 3px rgba(113, 143, 128, 0.16);
   }
 
   .installations-search-input::placeholder {
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--color-text-muted);
+    opacity: 0.85;
   }
 
   .installations-search-icon {
     position: absolute;
-    left: 1rem;
+    left: 0.85rem;
     top: 50%;
     transform: translateY(-50%);
-    width: 1.1rem;
-    height: 1.1rem;
-    color: rgba(255, 255, 255, 0.6);
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-text-muted);
     pointer-events: none;
   }
 
   .installations-search-clear {
     position: absolute;
-    right: 1rem;
+    right: 0.5rem;
     top: 50%;
     transform: translateY(-50%);
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--color-text-muted);
     background: none;
     border: none;
     cursor: pointer;
     padding: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .installations-search-clear:hover {
+    color: var(--color-text-main);
+    background: rgba(0, 0, 0, 0.06);
   }
 
   /* ── Filter Bar ─────────────────────────────────────────────── */
@@ -121,35 +112,36 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-    padding-top: var(--space-8);
-    padding-bottom: var(--space-6);
-    border-bottom: 1px solid var(--color-border);
-    margin-bottom: var(--space-8);
+    gap: var(--space-3);
   }
 
   .installations-filter-pills {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 8px;
     overflow-x: auto;
-    padding-bottom: var(--space-1);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+
+  .installations-filter-pills::-webkit-scrollbar {
+    display: none;
   }
 
   .installations-pill {
-    padding: 8px 18px;
+    padding: 6px 15px;
     border-radius: var(--radius-full);
     font-family: var(--font-sans);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
     border: 1px solid var(--color-border);
     background: var(--color-white);
     color: var(--color-text-muted);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
     white-space: nowrap;
   }
 
@@ -160,16 +152,44 @@
     color: #ffffff;
   }
 
-  .installations-count-text {
-    font-family: var(--font-sans);
-    font-size: var(--font-size-xs);
-    color: var(--color-text-muted);
-    letter-spacing: 0.05em;
+  .installations-pill:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 
   /* ── Masonry Grid Layout (Independent Columns, Natural Heights) ──────────── */
   .installations-section {
+    padding-top: 20px;
     padding-bottom: var(--space-16);
+  }
+
+  .installation-skeleton-tile {
+    break-inside: avoid;
+    display: inline-block;
+    width: 100%;
+    aspect-ratio: var(--installation-tile-ratio, 1 / 1);
+    margin-bottom: 16px;
+    border-radius: var(--radius-card);
+    background: #e2e4df;
+  }
+
+  @media (max-width: 639px) {
+    .installations-header {
+      padding-top: 14px;
+      padding-bottom: 12px;
+    }
+
+    .installations-header-top {
+      margin-bottom: 10px;
+    }
+
+    .installations-search-wrap {
+      max-width: none;
+    }
+
+    .installations-section {
+      padding-top: 14px;
+    }
   }
 
   .installations-masonry-grid {
@@ -322,10 +342,10 @@
 
   /* ── Lightbox Dialog Override ───────────────────────────────── */
   .installation-lightbox-dialog {
-    background: var(--color-white) !important;
-    border: 1px solid var(--color-border) !important;
+    background: #0d0f0e !important;
+    border: 0 !important;
     border-radius: var(--radius-card) !important;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28) !important;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32) !important;
     gap: 0 !important;
     max-height: min(880px, calc(100vh - 48px)) !important;
     max-width: min(1360px, calc(100vw - 40px)) !important;
@@ -357,7 +377,7 @@
   .installation-lightbox-grid {
     display: grid;
     grid-template-columns: 1fr;
-    background: var(--color-white);
+    background: #0d0f0e;
     border-radius: var(--radius-card);
     max-height: inherit;
     overflow: hidden;
@@ -389,6 +409,7 @@
     max-width: none;
     object-fit: cover;
     object-position: center;
+    transform: scale(1.025);
     width: 100%;
     animation: installationSlideFade 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -396,11 +417,11 @@
   @keyframes installationSlideFade {
     from {
       opacity: 0.35;
-      transform: scale(1.015);
+      transform: scale(1.04);
     }
     to {
       opacity: 1;
-      transform: scale(1);
+      transform: scale(1.025);
     }
   }
 

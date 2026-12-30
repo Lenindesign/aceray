@@ -27,7 +27,7 @@ const POST_DETAIL_QUERY = `*[_type == "post" && (slug.current == $slug || lower(
   mainImage,
   body,
   relatedProducts[]->{
-    _id, title, slug, imageUrl, mainImage{asset->{_id, url}}, categories, designer
+    _id, title, slug, imageUrl, mainImage{crop, hotspot, asset->{_id, url}}, categories, designer
   },
   author->{
     name,
@@ -38,7 +38,7 @@ const POST_DETAIL_QUERY = `*[_type == "post" && (slug.current == $slug || lower(
 }`
 
 const RELATED_PRODUCTS_QUERY = `*[_type == "product" && (slug.current in $slugs || lower(slug.current) in $slugs)][0...4]{
-  _id, title, slug, imageUrl, mainImage{asset->{_id, url}}, categories, designer
+  _id, title, slug, imageUrl, mainImage{crop, hotspot, asset->{_id, url}}, categories, designer
 }`
 
 export default function BlogPostPage() {
